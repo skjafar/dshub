@@ -1512,7 +1512,13 @@ pub struct Preferences {
     pub auto_connect_retries: u32,
     #[serde(default = "default_retry_delay")]
     pub auto_connect_retry_delay: u64,
+    /// Widget sampling time: how often dashboard widgets read their entries.
     pub poll_ms: u64,
+    /// Plot sampling time: how often Plot traces are read, unless a Plot
+    /// sets its own. 0 in settings saved before it existed, which take the
+    /// widget sampling time on load.
+    #[serde(default)]
+    pub plot_poll_ms: u64,
     pub time_span: f64,
     pub max_points: usize,
     pub log_settings: crate::types::LogSettings,
@@ -1566,7 +1572,9 @@ impl Default for Preferences {
             auto_connect: false,
             auto_connect_retries: 3,
             auto_connect_retry_delay: 2000,
-            poll_ms: 100,
+            // Dashboards are read by eye; Plots sample faster.
+            poll_ms: 500,
+            plot_poll_ms: 100,
             time_span: 60.,
             max_points: 20000,
             log_settings: Default::default(),

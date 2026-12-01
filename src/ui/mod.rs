@@ -130,6 +130,8 @@ pub struct Pane {
     pub trace_average: std::collections::BTreeMap<String, usize>,
     /// Plot panes: also draw an averaged trace's raw line, faintly.
     pub show_raw: bool,
+    /// Plot panes: this Plot's sampling time in ms; 0 follows Preferences.
+    pub plot_poll_ms: u64,
     /// Registers and Parameters panes: the open save or restore dialog.
     #[serde(skip)]
     pub values: Option<values::Dialog>,
@@ -174,6 +176,7 @@ impl Pane {
             stats_hidden: vec![],
             trace_average: Default::default(),
             show_raw: false,
+            plot_poll_ms: 0,
             values: None,
             cursors: None,
             fit_width: false,
@@ -266,6 +269,10 @@ impl Saved {
         // 1 → 2: Profiles moved to their own files. Inline Profiles load as
         // before and are written out as files on the first save.
         self.schema = SCHEMA;
+        // Plots sampled at the widget rate before they had their own.
+        if self.preferences.plot_poll_ms == 0 {
+            self.preferences.plot_poll_ms = self.preferences.poll_ms;
+        }
     }
     /// Adds the widget showcase to the Default Profile once. Runs after the
     /// Profile files are loaded, since those replace the inline Profiles.
@@ -1621,12 +1628,23 @@ impl Desktop {
                 ui.end_row();
             }),
             2 => grid(ui, "prefs-data", &mut |ui| {
-                ui.label("Widget and plot interval");
+                ui.label("Widget sampling time");
                 ui.add(
                     egui::DragValue::new(&mut p.poll_ms)
                         .range(50..=5000)
                         .suffix(" ms"),
+                )
+                .on_hover_text(
+                    "How often dashboard widgets read their entries. A Mini Plot sets its own.",
                 );
+                ui.end_row();
+                ui.label("Plot sampling time");
+                ui.add(
+                    egui::DragValue::new(&mut p.plot_poll_ms)
+                        .range(50..=5000)
+                        .suffix(" ms"),
+                )
+                .on_hover_text("How often Plot traces are read. Each Plot can set its own.");
                 ui.end_row();
                 ui.label("Plot window");
                 ui.add(
@@ -2190,7 +2208,7 @@ impl eframe::App for Desktop {
         let profile = &mut self.saved.profiles[i];
         let prefs = &self.saved.preferences;
         let series = &mut self.saved.series;
-        let wanted: std::collections::HashSet<_> = self
+        let wanted = self
             .saved
             .dock
             .iter_all_tabs()
@@ -2201,11 +2219,27 @@ impl eframe::App for Desktop {
                     .flat_map(|w| w.dock.iter_all_tabs()),
             )
             .filter(|(_, p)| p.kind == PaneKind::Plot)
-            .flat_map(|(_, p)| p.plot_series.iter().cloned())
-            .collect();
+            .flat_map(|(_, p)| {
+                let ms = if p.plot_poll_ms > 0 {
+                    p.plot_poll_ms
+                } else {
+                    prefs.plot_poll_ms
+                };
+                p.plot_series.iter().map(move |id| (id.clone(), ms))
+            })
+            .fold(
+                std::collections::HashMap::<String, u64>::new(),
+                |mut rates, (id, ms)| {
+                    // A trace in several Plots is sampled as fast as the
+                    // fastest of them asks.
+                    let rate = rates.entry(id).or_insert(ms);
+                    *rate = (*rate).min(ms);
+                    rates
+                },
+            );
         // A trace belongs to the Plots that show it; one no Plot shows is
         // dropped. Workspaces keep their own copy of the trace list.
-        series.retain(|s| wanted.contains(&s.id));
+        series.retain(|s| wanted.contains_key(&s.id));
         // Keep as much history as the longest Plot window shows, with a
         // little room for the view to move.
         let longest = self
@@ -2229,7 +2263,7 @@ impl eframe::App for Desktop {
             .fold(0., f64::max);
         self.session.keep_seconds = longest * 1.1;
         for s in series.iter() {
-            self.session.interest(&s.binding, profile, prefs.poll_ms);
+            self.session.interest(&s.binding, profile, wanted[&s.id]);
             self.session.want_history(&s.binding);
         }
         egui::CentralPanel::default().show(ui, |ui| {

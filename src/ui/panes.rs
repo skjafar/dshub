@@ -1252,7 +1252,8 @@ impl Viewer<'_> {
         }
         let before = (p.plot_linked, p.auto, p.frozen, p.plot_span, p.cursors);
         let range_id = egui::Id::new((&p.id, "visible-range"));
-        ui.horizontal(|ui| {
+        // Wraps in a narrow pane instead of running past its edge.
+        ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut p.plot_linked, "Link time").on_hover_text(
                 "Share the time axis, window, Pause, Follow live and crosshair with every \
                  other linked Plot",
@@ -1288,6 +1289,64 @@ impl Viewer<'_> {
                 })
                 .response
                 .on_hover_text("How much time this plot shows");
+            // This Plot's sampling time, or the Preferences one.
+            egui::ComboBox::from_id_salt((&p.id, "sampling"))
+                .selected_text(if p.plot_poll_ms > 0 {
+                    format!("Sampling: {} ms", p.plot_poll_ms)
+                } else {
+                    format!("Sampling: {} ms", self.prefs.plot_poll_ms)
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut p.plot_poll_ms,
+                        0,
+                        format!("Preferences ({} ms)", self.prefs.plot_poll_ms),
+                    );
+                    for ms in [50, 100, 200, 250, 500, 1000, 2000, 5000] {
+                        ui.selectable_value(&mut p.plot_poll_ms, ms, format!("{ms} ms"));
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "How often this Plot's traces are read. A trace shown in several Plots \
+                     is read as often as the fastest of them asks.",
+                );
+            // Says so when the device answers less often than this Plot asks.
+            let asked = if p.plot_poll_ms > 0 {
+                p.plot_poll_ms
+            } else {
+                self.prefs.plot_poll_ms
+            };
+            let now = crate::communicator::now_ms() / 1000.;
+            let slowest = self
+                .series
+                .iter()
+                .filter(|s| p.plot_series.contains(&s.id))
+                .filter_map(|s| {
+                    let h = self
+                        .session
+                        .histories
+                        .get(&(s.binding.space, s.binding.address))?;
+                    recent_spacing(h, now)
+                })
+                .fold(None, |slowest: Option<f64>, dt| {
+                    Some(slowest.map_or(dt, |s| s.max(dt)))
+                });
+            if let Some(got) = slowest.filter(|_| self.session.connected() && p.frozen.is_none()) {
+                let got_ms = got * 1000.;
+                if got_ms > asked as f64 * 1.5 {
+                    ui.label(
+                        RichText::new(format!("{} ≈ {got_ms:.0} ms", super::icons::WARNING))
+                            .color(colors::role(ui, Role::Warn)),
+                    )
+                    .on_hover_text(format!(
+                        "This Plot asks for a sample every {asked} ms, but the slowest trace \
+                         gets one about every {got_ms:.0} ms. The device or the link answers \
+                         fewer requests than all polling asks for; the status bar shows the \
+                         request rate."
+                    ));
+                }
+            }
             // Any other window, typed: "45 min", "2 h", "1 h 30 min", "90 s".
             let custom = egui::Id::new((&p.id, "custom-window"));
             let mut text = ui
@@ -2939,6 +2998,24 @@ pub(super) fn averaged(
         sum -= h[i + 1 - n][1];
     }
     out
+}
+/// The median time between a history's last samples, in seconds, while it
+/// is still being added to (its newest sample under 3 s old at `now`); None
+/// with too few samples to tell.
+pub(super) fn recent_spacing(h: &VecDeque<[f64; 2]>, now: f64) -> Option<f64> {
+    const SAMPLES: usize = 20;
+    let newest = h.back()?[0];
+    if h.len() < 6 || now - newest > 3. {
+        return None;
+    }
+    let first = h.len().saturating_sub(SAMPLES);
+    let mut gaps: Vec<f64> = h
+        .range(first..)
+        .zip(h.range(first + 1..))
+        .map(|(a, b)| b[0] - a[0])
+        .collect();
+    gaps.sort_by(f64::total_cmp);
+    Some(gaps[gaps.len() / 2])
 }
 /// The typical time between samples of a history, in seconds.
 fn sample_spacing(h: &VecDeque<[f64; 2]>) -> Option<f64> {

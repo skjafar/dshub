@@ -2481,3 +2481,69 @@ fn plot_windows_apply_to_the_view_and_can_be_typed() {
     assert!((to - from - 120.).abs() < 1., "2 min shown: {}", to - from);
     assert_eq!(super::panes::MAX_SPAN, 604800.);
 }
+
+#[test]
+fn plot_sampling_is_separate_and_carried_over_from_older_settings() {
+    // Settings saved before plots had their own sampling time.
+    let old: Preferences = serde_json::from_str(r#"{"poll_ms": 250}"#).unwrap();
+    assert_eq!((old.poll_ms, old.plot_poll_ms), (250, 0));
+    let mut saved = Saved {
+        preferences: old,
+        ..Default::default()
+    };
+    saved.migrate();
+    assert_eq!(
+        saved.preferences.plot_poll_ms, 250,
+        "plots keep the rate they had"
+    );
+    saved.preferences.poll_ms = 1000;
+    saved.migrate();
+    assert_eq!(saved.preferences.plot_poll_ms, 250, "and stay separate");
+    let defaults = Preferences::default();
+    assert_eq!((defaults.poll_ms, defaults.plot_poll_ms), (500, 100));
+}
+
+#[test]
+fn a_plot_can_set_its_own_sampling_time() {
+    let (mut h, _, _) = stats_harness();
+    h.prefs.plot_poll_ms = 200;
+    h.frame(vec![]);
+    h.click("Sampling: 200 ms");
+    h.click("500 ms");
+    assert_eq!(h.pane.plot_poll_ms, 500);
+    h.click("Sampling: 500 ms");
+    h.click("Preferences (200 ms)");
+    assert_eq!(h.pane.plot_poll_ms, 0, "back to the Preferences time");
+}
+
+#[test]
+fn recent_sample_spacing_is_measured_while_samples_arrive() {
+    use super::panes::recent_spacing;
+    let h: std::collections::VecDeque<[f64; 2]> =
+        (0..30).map(|i| [100. + i as f64 * 0.1, 0.]).collect();
+    let dt = recent_spacing(&h, 103.).unwrap();
+    assert!((dt - 0.1).abs() < 1e-9, "{dt}");
+    assert_eq!(recent_spacing(&h, 110.), None, "stopped arriving");
+    let short: std::collections::VecDeque<[f64; 2]> = h.iter().take(4).copied().collect();
+    assert_eq!(recent_spacing(&short, 100.4), None, "too few to tell");
+}
+
+#[test]
+fn a_plot_says_when_it_samples_slower_than_asked() {
+    let (mut h, _, _) = stats_harness();
+    connect(&mut h, false);
+    // The harness traces arrive every 100 ms.
+    let warning = |h: &mut Harness| {
+        h.frame(vec![]);
+        let out = h.frame(vec![]);
+        out.shapes.iter().any(
+            |s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().ends_with("≈ 100 ms")),
+        )
+    };
+    h.pane.plot_poll_ms = 50;
+    assert!(warning(&mut h), "50 ms asked, 100 ms received");
+    h.pane.plot_poll_ms = 100;
+    assert!(!warning(&mut h), "as asked");
+    h.pane.plot_poll_ms = 500;
+    assert!(!warning(&mut h), "faster than asked is not a warning");
+}

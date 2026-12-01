@@ -4,6 +4,9 @@
 - A window chosen for a Plot applies to the view even when it is not following live.
 - Plot windows can be typed in the Custom field beside the window list, for example `45 min`, `2 h` or `1 h 30 min`, up to 7 days; the Preferences default window also goes up to 7 days.
 - The crosshair also draws a horizontal line through the pointer in the Plot being hovered.
+- Preferences › Data has separate **Widget sampling time** and **Plot sampling time** settings, replacing the shared "Widget and plot interval". Plots keep the rate they had. Each Plot can set its own with **Sampling** in its toolbar; a trace shown in several Plots is read as often as the fastest of them asks.
+- The default widget sampling time is 500 ms, down from 100 ms, leaving link capacity for Plots; the default plot sampling time stays 100 ms. Saved settings keep their values.
+- A Plot whose traces arrive less often than its sampling time asks shows the rate it actually gets beside **Sampling**, for example `≈ 113 ms`, with the reason on hover.
 
 ## [0.3.4] - 2026-11-26 - Plot analysis and saved values
 
