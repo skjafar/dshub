@@ -1288,6 +1288,33 @@ impl Viewer<'_> {
                 })
                 .response
                 .on_hover_text("How much time this plot shows");
+            // Any other window, typed: "45 min", "2 h", "1 h 30 min", "90 s".
+            let custom = egui::Id::new((&p.id, "custom-window"));
+            let mut text = ui
+                .data(|d| d.get_temp::<String>(custom))
+                .unwrap_or_default();
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut text)
+                        .hint_text("Custom")
+                        .desired_width(80.),
+                )
+                .on_hover_text(
+                    "Type a window and press Enter: 45 min, 2 h, 1 h 30 min, 90 s. \
+                     A bare number is seconds; up to 7 days.",
+                );
+            // Read after the field takes this frame's typing.
+            let parsed = parse_span(&text);
+            if !text.trim().is_empty() && parsed.is_none() {
+                super::write_field::outline(ui, field.rect, Role::Warn);
+            }
+            if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                if let Some(seconds) = parsed {
+                    p.plot_span = seconds;
+                    text.clear();
+                }
+            }
+            ui.data_mut(|d| d.insert_temp(custom, text));
             ui.checkbox(&mut p.normalise, "Normalise").on_hover_text(
                 "Draw each trace as 0–100 % of its own range, so values of very different \
                  size share the plot. The read-out still shows real values.",
@@ -1553,6 +1580,7 @@ impl Viewer<'_> {
             }
         }
         let linked_end = link.as_ref().map(|l| p.frozen.unwrap_or(l.now));
+        let span_changed = p.plot_span != before.3;
         let span = if p.plot_span > 0. {
             p.plot_span
         } else {
@@ -1710,6 +1738,11 @@ impl Viewer<'_> {
         let crosshair = theme::of(ui).text_weak.gamma_multiply(0.6);
         let response = theme::plot_tone(ui, |ui| {
             plot.show(ui, |plot_ui| {
+                // A newly chosen window applies to the view even when it is
+                // not following, ending at the newest sample shown.
+                if !p.auto && span_changed && newest.is_finite() {
+                    plot_ui.set_plot_bounds_x(newest - span..=newest);
+                }
                 if p.auto && newest.is_finite() {
                     // Follow the newest sample and fit Y to what is visible.
                     let (mut low, mut high) = traces
@@ -1866,8 +1899,16 @@ impl Viewer<'_> {
         }
         if let (Some(time), Some(x)) = (time, x) {
             let x = x.clamp(rect.left(), rect.right());
-            ui.painter_at(rect)
-                .vline(x, rect.y_range(), egui::Stroke::new(1_f32, crosshair));
+            let painter = ui.painter_at(rect);
+            let stroke = egui::Stroke::new(1_f32, crosshair);
+            painter.vline(x, rect.y_range(), stroke);
+            // The hovered Plot also marks the pointer's height. A linked Plot
+            // showing only the time has no height of its own to mark.
+            if own.is_some() {
+                if let Some(pos) = ui.ctx().pointer_latest_pos().filter(|p| rect.contains(*p)) {
+                    painter.hline(rect.x_range(), pos.y, stroke);
+                }
+            }
             // Shown directly rather than as a hover tooltip, which egui hides
             // while the pointer moves.
             let time = clock::time_of_day(time * 1000.);
@@ -2495,14 +2536,53 @@ pub(super) fn csv_cell(text: &str) -> String {
 }
 
 /// A time window as "30 s", "5 min" or "1 h".
+/// The longest Plot window: seven days.
+pub const MAX_SPAN: f64 = 7. * 24. * 3600.;
+/// A window as text in hours, minutes and seconds: "1 h 30 min", "45 s".
 fn span_label(seconds: f64) -> String {
-    if seconds >= 3600. {
-        format!("{:.0} h", seconds / 3600.)
-    } else if seconds >= 60. {
-        format!("{:.0} min", seconds / 60.)
-    } else {
-        format!("{seconds:.0} s")
+    let total = seconds.round().max(1.) as u64;
+    let parts: Vec<String> = [
+        (total / 3600, "h"),
+        (total % 3600 / 60, "min"),
+        (total % 60, "s"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, unit)| format!("{n} {unit}"))
+    .collect();
+    parts.join(" ")
+}
+/// A typed window in seconds: numbers each followed by an optional unit
+/// (h, min or m, s; a bare number is seconds), added up. None if the text
+/// does not read as one, or lies outside 1 s to 7 days.
+pub(super) fn parse_span(text: &str) -> Option<f64> {
+    let text = text.trim().to_lowercase();
+    if text.is_empty() {
+        return None;
     }
+    let mut total = 0.;
+    let mut rest = text.as_str();
+    while !rest.trim_start().is_empty() {
+        rest = rest.trim_start();
+        let digits = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(rest.len());
+        let number: f64 = rest[..digits].parse().ok()?;
+        rest = rest[digits..].trim_start();
+        let unit = rest
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(rest.len());
+        let scale = match &rest[..unit] {
+            "" | "s" | "sec" | "secs" | "second" | "seconds" => 1.,
+            "m" | "min" | "mins" | "minute" | "minutes" => 60.,
+            "h" | "hr" | "hrs" | "hour" | "hours" => 3600.,
+            "d" | "day" | "days" => 86400.,
+            _ => return None,
+        };
+        total += number * scale;
+        rest = &rest[unit..];
+    }
+    (1.0..=MAX_SPAN).contains(&total).then_some(total)
 }
 
 /// A key in a key/value grid.
@@ -2999,4 +3079,16 @@ fn stats_table(ui: &mut egui::Ui, id: &str, rows: &[StatRow], decimals: usize) {
                 ui.end_row();
             }
         });
+}
+
+#[cfg(test)]
+mod span_tests {
+    #[test]
+    fn windows_are_labelled_in_hours_minutes_and_seconds() {
+        assert_eq!(super::span_label(10.), "10 s");
+        assert_eq!(super::span_label(3600.), "1 h");
+        assert_eq!(super::span_label(5400.), "1 h 30 min");
+        assert_eq!(super::span_label(2700.), "45 min");
+        assert_eq!(super::span_label(90.), "1 min 30 s");
+    }
 }

@@ -1,3 +1,10 @@
+## Unreleased
+
+- A Plot keeps every sample its window shows: the "Samples kept per trace" preference is now a minimum, and history covers the longest open Plot window (up to two million samples per trace). Before, 20,000 samples at 10 Hz held only about 33 minutes, so a 1 h window never filled.
+- A window chosen for a Plot applies to the view even when it is not following live.
+- Plot windows can be typed in the Custom field beside the window list, for example `45 min`, `2 h` or `1 h 30 min`, up to 7 days; the Preferences default window also goes up to 7 days.
+- The crosshair also draws a horizontal line through the pointer in the Plot being hovered.
+
 ## [0.3.4] - 2026-11-26 - Plot analysis and saved values
 
 - Each Plot lists only its own traces. **Add trace…** offers traces other Plots in the Profile use, and × removes a trace from that Plot alone, with Undo. A trace no Plot shows is dropped.

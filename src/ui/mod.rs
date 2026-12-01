@@ -1631,12 +1631,16 @@ impl Desktop {
                 ui.label("Plot window");
                 ui.add(
                     egui::DragValue::new(&mut p.time_span)
-                        .range(1.0..=3600.)
+                        .range(1.0..=panes::MAX_SPAN)
                         .suffix(" s"),
                 );
                 ui.end_row();
                 ui.label("Samples kept per trace");
-                ui.add(egui::DragValue::new(&mut p.max_points).range(100..=100000));
+                ui.add(egui::DragValue::new(&mut p.max_points).range(100..=100000))
+                    .on_hover_text(
+                        "At least this many; more are kept when a Plot window needs them, \
+                         up to two million",
+                    );
                 ui.end_row();
                 ui.label("Plot statistics decimals");
                 ui.add(egui::DragValue::new(&mut p.stats_decimals).range(2..=10))
@@ -2202,6 +2206,28 @@ impl eframe::App for Desktop {
         // A trace belongs to the Plots that show it; one no Plot shows is
         // dropped. Workspaces keep their own copy of the trace list.
         series.retain(|s| wanted.contains(&s.id));
+        // Keep as much history as the longest Plot window shows, with a
+        // little room for the view to move.
+        let longest = self
+            .saved
+            .dock
+            .iter_all_tabs()
+            .chain(
+                self.saved
+                    .windows
+                    .iter()
+                    .flat_map(|w| w.dock.iter_all_tabs()),
+            )
+            .filter(|(_, p)| p.kind == PaneKind::Plot)
+            .map(|(_, p)| {
+                if p.plot_span > 0. {
+                    p.plot_span
+                } else {
+                    prefs.time_span
+                }
+            })
+            .fold(0., f64::max);
+        self.session.keep_seconds = longest * 1.1;
         for s in series.iter() {
             self.session.interest(&s.binding, profile, prefs.poll_ms);
             self.session.want_history(&s.binding);

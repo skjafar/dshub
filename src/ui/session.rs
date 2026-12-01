@@ -129,6 +129,9 @@ pub struct Session {
     pub busy: bool,
     pub readings: BTreeMap<(Space, u16), RegisterData>,
     pub histories: BTreeMap<(Space, u16), VecDeque<[f64; 2]>>,
+    /// Seconds of history the longest open Plot window shows. Samples that
+    /// recent are kept even past the "samples kept per trace" preference.
+    pub keep_seconds: f64,
     pub logs: VecDeque<LogEntry>,
     /// A warning for the operator; becomes a toast at the end of the frame.
     pub notice: String,
@@ -235,6 +238,7 @@ impl Session {
             busy: false,
             readings: BTreeMap::new(),
             histories: BTreeMap::new(),
+            keep_seconds: 0.,
             logs: VecDeque::new(),
             notice: String::new(),
             toasts: vec![],
@@ -917,10 +921,9 @@ impl Session {
                 let value = e.decode(r.value);
                 if value.is_finite() {
                     let h = self.histories.entry((s, r.address)).or_default();
-                    h.push_back([r.timestamp / 1000., value]);
-                    while h.len() > prefs.max_points {
-                        h.pop_front();
-                    }
+                    let now = r.timestamp / 1000.;
+                    h.push_back([now, value]);
+                    trim_history(h, prefs.max_points, now - self.keep_seconds);
                 }
             }
         }
@@ -1101,4 +1104,15 @@ async fn connect(app: &AppHandle, ip: String, port: u16, udp: bool) -> Result<()
     )
     .await
     .map_err(|_| "Connection timed out".to_string())?
+}
+
+/// The most samples a trace keeps, whatever its Plots show: about 32 MB.
+pub const MAX_HISTORY: usize = 2_000_000;
+/// Drops a history's oldest samples beyond `keep` of them, except those at
+/// or after `keep_from` (seconds), which an open Plot window shows; never
+/// more than [`MAX_HISTORY`].
+pub fn trim_history(h: &mut VecDeque<[f64; 2]>, keep: usize, keep_from: f64) {
+    while h.len() > MAX_HISTORY || (h.len() > keep && h.front().is_some_and(|p| p[0] < keep_from)) {
+        h.pop_front();
+    }
 }

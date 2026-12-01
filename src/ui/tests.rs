@@ -2378,3 +2378,106 @@ fn holding_confirm_sends_a_critical_command() {
     assert!(h.session.confirm.is_none(), "held 2 s: confirmed");
     assert!(h.session.commands.contains_key(&5), "and sent");
 }
+
+#[test]
+fn the_crosshair_marks_the_pointer_time_and_height() {
+    let (mut h, _, _) = stats_harness();
+    // Full-height and full-width one-pixel crosshair segments.
+    let lines = |out: &egui::FullOutput| {
+        let (mut vertical, mut horizontal) = (vec![], vec![]);
+        for shape in &out.shapes {
+            if let egui::Shape::LineSegment { points: [a, b], .. } = &shape.shape {
+                if (a.x - b.x).abs() < 0.1 && (a.y - b.y).abs() > 300. {
+                    vertical.push(a.x);
+                }
+                if (a.y - b.y).abs() < 0.1 && (a.x - b.x).abs() > 900. {
+                    horizontal.push(a.y);
+                }
+            }
+        }
+        (vertical, horizontal)
+    };
+    h.frame(vec![]);
+    let (_, resting) = lines(&h.frame(vec![]));
+    let pointer = egui::pos2(700., 450.);
+    h.frame(vec![egui::Event::PointerMoved(pointer)]);
+    let (vertical, horizontal) = lines(&h.frame(vec![]));
+    assert!(
+        vertical.iter().any(|x| (x - pointer.x).abs() < 1.),
+        "{vertical:?}"
+    );
+    assert!(
+        horizontal.iter().any(|y| (y - pointer.y).abs() < 1.) && !resting.contains(&pointer.y),
+        "a horizontal line at the pointer: {horizontal:?}"
+    );
+}
+
+#[test]
+fn typed_plot_windows_read_in_hours_minutes_and_seconds() {
+    use super::panes::parse_span;
+    assert_eq!(parse_span("90"), Some(90.));
+    assert_eq!(parse_span("45 min"), Some(2700.));
+    assert_eq!(parse_span("2h"), Some(7200.));
+    assert_eq!(parse_span("1 h 30 min"), Some(5400.));
+    assert_eq!(parse_span("1.5 h"), Some(5400.));
+    assert_eq!(parse_span("2 Hours 5 m 10 s"), Some(7510.));
+    assert_eq!(parse_span("7 days"), Some(604800.));
+    for bad in ["", "abc", "10 parsecs", "0", "8 d", "h"] {
+        assert_eq!(parse_span(bad), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn history_keeps_what_the_longest_plot_window_shows() {
+    use session::trim_history;
+    let mut h: std::collections::VecDeque<[f64; 2]> = (0..100).map(|i| [i as f64, 0.]).collect();
+    // A 10-sample minimum, but a window back to t = 30 keeps 70.
+    trim_history(&mut h, 10, 30.);
+    assert_eq!((h.len(), h[0][0]), (70, 30.));
+    // Without a window the minimum applies.
+    trim_history(&mut h, 10, f64::INFINITY);
+    assert_eq!((h.len(), h[0][0]), (10, 90.));
+}
+
+#[test]
+fn plot_windows_apply_to_the_view_and_can_be_typed() {
+    let (mut h, _, _) = stats_harness();
+    h.pane.auto = false;
+    let visible = |h: &Harness| {
+        let id = egui::Id::new((&h.pane.id, "visible-range"));
+        h.ctx.data(|d| d.get_temp::<[f64; 2]>(id)).unwrap()
+    };
+    h.frame(vec![]);
+    h.frame(vec![]);
+    // Not following, a chosen window still sets the view's width.
+    h.click("Window: 1 min");
+    h.click("10 s");
+    h.frame(vec![]);
+    let [from, to] = visible(&h);
+    assert!((to - from - 10.).abs() < 0.5, "10 s shown: {}", to - from);
+    assert_eq!(h.pane.plot_span, 10.);
+
+    // A typed window: "2 min".
+    h.frame(vec![]);
+    let field = egui::Id::new((&h.pane.id, "custom-window"));
+    h.click("Custom");
+    h.frame(vec![
+        egui::Event::Text("2 min".into()),
+        egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        },
+    ]);
+    h.frame(vec![]);
+    assert_eq!(h.pane.plot_span, 120., "typed window applied");
+    assert_eq!(
+        h.ctx.data(|d| d.get_temp::<String>(field)),
+        Some(String::new())
+    );
+    let [from, to] = visible(&h);
+    assert!((to - from - 120.).abs() < 1., "2 min shown: {}", to - from);
+    assert_eq!(super::panes::MAX_SPAN, 604800.);
+}
