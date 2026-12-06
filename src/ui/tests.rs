@@ -969,14 +969,21 @@ fn plot_windows_keep_extremes_when_thinned() {
         .map(|i| [i as f64, if i == 5_000 { 99. } else { 0. }])
         .collect();
     let points = panes::window(&h, 1_000., 9_000., 500);
-    assert!(points.len() <= 502);
-    assert!(points.first().unwrap()[0] >= 1_000.);
-    assert!(points.last().unwrap()[0] <= 9_000.);
+    assert!(points.len() <= 504);
+    // The sample on each side of the range comes too, so that the line goes
+    // to the edges of the range.
+    assert_eq!(points.first().unwrap()[0], 999.);
+    assert_eq!(points.last().unwrap()[0], 9_001.);
     assert!(
         points.iter().any(|p| p[1] == 99.),
         "the spike must survive thinning"
     );
-    assert_eq!(panes::window(&h, 10., 19., 500).len(), 10);
+    assert_eq!(panes::window(&h, 10., 19., 500).len(), 12);
+    assert_eq!(
+        panes::window(&h, -5., 0., 500).len(),
+        2,
+        "no sample before the first"
+    );
 }
 #[test]
 fn histories_are_kept_only_for_plotted_addresses() {
@@ -2546,4 +2553,89 @@ fn a_plot_says_when_it_samples_slower_than_asked() {
     assert!(!warning(&mut h), "as asked");
     h.pane.plot_poll_ms = 500;
     assert!(!warning(&mut h), "faster than asked is not a warning");
+}
+
+#[test]
+fn a_zoomed_plot_draws_only_what_is_visible() {
+    let mut h = Harness::new(PaneKind::Plot);
+    let now = crate::communicator::now_ms() / 1000.;
+    // Eight noisy traces, so the last four are drawn dashed.
+    for (i, e) in h.profile.entries(Space::Register)[..8]
+        .to_vec()
+        .iter()
+        .enumerate()
+    {
+        let id = format!("trace-{i}");
+        h.series.push(PlotSeries {
+            id: id.clone(),
+            binding: Binding::new(Space::Register, e),
+            enabled: true,
+        });
+        h.pane.plot_series.push(id);
+        h.session.histories.insert(
+            (Space::Register, e.address),
+            (0..600)
+                .map(|n| [now - 60. + n as f64 * 0.1, ((n * 7 + i * 13) % 11) as f64])
+                .collect(),
+        );
+    }
+    h.pane.auto = false;
+    let shapes = |out: &egui::FullOutput| out.shapes.len();
+    h.frame(vec![]);
+    let normal = shapes(&h.frame(vec![]));
+    // Zoom in about 200 times over the plot's centre.
+    let centre = egui::pos2(700., 500.);
+    h.frame(vec![egui::Event::PointerMoved(centre)]);
+    for _ in 0..4 {
+        h.frame(vec![egui::Event::Zoom(4.)]);
+    }
+    let started = std::time::Instant::now();
+    let zoomed = shapes(&h.frame(vec![]));
+    let took = started.elapsed();
+    // A dashed line on dense data, or a full line far outside the view,
+    // gave hundreds of thousands of shapes and frames that took minutes.
+    assert!(normal < 5000, "normal view: {normal} shapes");
+    assert!(zoomed < 5000, "zoomed view: {zoomed} shapes");
+    assert!(
+        took < std::time::Duration::from_secs(1),
+        "zoomed frame: {took:?}"
+    );
+}
+
+#[test]
+fn short_lines_past_the_fourth_trace_stay_dashed() {
+    let mut h = Harness::new(PaneKind::Plot);
+    let now = crate::communicator::now_ms() / 1000.;
+    // Five flat traces: the fifth is dashed, and its line is short.
+    for (i, e) in h.profile.entries(Space::Register)[..5]
+        .to_vec()
+        .iter()
+        .enumerate()
+    {
+        let id = format!("trace-{i}");
+        h.series.push(PlotSeries {
+            id: id.clone(),
+            binding: Binding::new(Space::Register, e),
+            enabled: true,
+        });
+        h.pane.plot_series.push(id);
+        h.session.histories.insert(
+            (Space::Register, e.address),
+            (0..600)
+                .map(|n| [now - 60. + n as f64 * 0.1, i as f64])
+                .collect(),
+        );
+    }
+    h.pane.auto = true;
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    let dashes = out
+        .shapes
+        .iter()
+        .filter(|s| {
+            matches!(&s.shape, egui::Shape::LineSegment { points: [a, b], .. }
+            if (a.y - b.y).abs() < 0.1 && (a.x - b.x).abs() < 8. && (a.x - b.x).abs() > 1.)
+        })
+        .count();
+    assert!(dashes > 60, "the fifth trace is dashed: {dashes} dashes");
 }

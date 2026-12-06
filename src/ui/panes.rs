@@ -1647,6 +1647,17 @@ impl Viewer<'_> {
         };
         // Each drawn line, and what its statistics row needs. An averaged
         // trace draws its average, and its raw samples too with Show raw.
+        // A view that is not following live shows the range the user zoomed
+        // or moved to. Only that range, with a margin, is drawn: a line far
+        // outside the view still costs time, and a dashed line costs one
+        // shape for each dash along all of its length.
+        let view = (!p.auto)
+            .then(|| ui.ctx().data(|d| d.get_temp::<[f64; 2]>(range_id)))
+            .flatten()
+            .map(|[from, to]| {
+                let margin = (to - from) * 0.25;
+                [from - margin, to + margin]
+            });
         let mut sources: Vec<StatSource> = vec![];
         let mut traces: Vec<(String, Vec<[f64; 2]>)> = vec![];
         let mut drawn = 0;
@@ -1671,6 +1682,7 @@ impl Viewer<'_> {
                 .metadata(s.binding.space, &s.binding.name)
                 .and_then(Metadata::scaling);
             let average = p.trace_average.get(&s.id).copied().filter(|&n| n > 1);
+            let [from, to] = view.unwrap_or([end - span, end]);
             let source = |average: Option<usize>| StatSource {
                 id: s.id.clone(),
                 key,
@@ -1680,7 +1692,7 @@ impl Viewer<'_> {
                 faint: average.is_none() && p.trace_average.get(&s.id).is_some_and(|&n| n > 1),
             };
             if average.is_none() || p.show_raw {
-                let mut points = window(h, end - span, end, MAX_TRACE_POINTS);
+                let mut points = window(h, from, to, MAX_TRACE_POINTS);
                 for point in &mut points {
                     point[1] = scaled(point[1], scaling);
                 }
@@ -1693,7 +1705,7 @@ impl Viewer<'_> {
                 traces.push((name, points));
             }
             if let Some(n) = average {
-                let points = thin(averaged(h, end - span, end, n, scaling), MAX_TRACE_POINTS);
+                let points = thin(averaged(h, from, to, n, scaling), MAX_TRACE_POINTS);
                 sources.push(source(Some(n)));
                 traces.push((format!("{} · avg {n}", s.binding.name), points));
             }
@@ -1795,6 +1807,7 @@ impl Viewer<'_> {
             .filter(|l| l.pointer_owner != p.id)
             .and_then(|l| l.pointer);
         let crosshair = theme::of(ui).text_weak.gamma_multiply(0.6);
+
         let response = theme::plot_tone(ui, |ui| {
             plot.show(ui, |plot_ui| {
                 // A newly chosen window applies to the view even when it is
@@ -1860,8 +1873,13 @@ impl Viewer<'_> {
                     if source.faint {
                         colour = colour.gamma_multiply(0.35);
                     }
-                    let mut line = egui_plot::Line::new(name, points).color(colour);
-                    if dashed && !source.faint {
+                    // A dashed line costs one shape for each dash along its
+                    // length on the screen. Noisy data, or a zoomed view, can
+                    // make that length enormous, and then the dashes are not
+                    // visible: such a line is drawn solid.
+                    let short = || screen_length(plot_ui, &points) <= MAX_DASHED_LENGTH;
+                    let mut line = egui_plot::Line::new(name, points.clone()).color(colour);
+                    if dashed && !source.faint && short() {
                         line = line.style(egui_plot::LineStyle::dashed_dense());
                     }
                     plot_ui.line(line);
@@ -2542,7 +2560,8 @@ fn nearest(points: &[[f64; 2]], x: f64) -> Option<[f64; 2]> {
 
 pub(super) const MAX_TRACE_POINTS: usize = 2000;
 
-/// The samples of a time-sorted history within `from..=to`, thinned to at most
+/// The samples of a time-sorted history within `from..=to`, and the sample
+/// on each side of it, thinned to at most
 /// `max` points. Thinning keeps each bucket's minimum and maximum, so spikes
 /// stay visible.
 pub(super) fn window(
@@ -2551,12 +2570,16 @@ pub(super) fn window(
     to: f64,
     max: usize,
 ) -> Vec<[f64; 2]> {
-    let start = h.partition_point(|p| p[0] < from);
-    let end = h.partition_point(|p| p[0] <= to).max(start);
+    // One sample before and one after the range, so that the line goes to
+    // the edges of the range.
+    let start = h.partition_point(|p| p[0] < from).saturating_sub(1);
+    let end = (h.partition_point(|p| p[0] <= to) + 1)
+        .min(h.len())
+        .max(start);
     thin(h.range(start..end).copied().collect(), max)
 }
-/// At most `max` of `points`, keeping each bucket's minimum and maximum so
-/// spikes stay visible.
+/// At most `max` + 2 of `points`: each bucket's minimum and maximum, so that
+/// spikes stay visible, and the first and last points.
 pub(super) fn thin(points: Vec<[f64; 2]>, max: usize) -> Vec<[f64; 2]> {
     let n = points.len();
     if n <= max {
@@ -2578,6 +2601,14 @@ pub(super) fn thin(points: Vec<[f64; 2]>, max: usize) -> Vec<[f64; 2]> {
         if lo != hi {
             out.push(chunk[lo.max(hi)]);
         }
+    }
+    // Keep the first and the last point, so that the line still goes to the
+    // edges of its range.
+    if out.first() != points.first() {
+        out.insert(0, points[0]);
+    }
+    if out.last() != points.last() {
+        out.push(points[n - 1]);
     }
     out
 }
@@ -3016,6 +3047,25 @@ pub(super) fn recent_spacing(h: &VecDeque<[f64; 2]>, now: f64) -> Option<f64> {
         .collect();
     gaps.sort_by(f64::total_cmp);
     Some(gaps[gaps.len() / 2])
+}
+/// The longest dashed line, in screen pixels: about 2000 dashes.
+const MAX_DASHED_LENGTH: f32 = 20_000.;
+/// The length of a line through `points` on the screen, in pixels. It stops
+/// counting past [`MAX_DASHED_LENGTH`].
+fn screen_length(plot_ui: &egui_plot::PlotUi, points: &[[f64; 2]]) -> f32 {
+    let mut length = 0.;
+    let mut last: Option<egui::Pos2> = None;
+    for p in points {
+        let here = plot_ui.screen_from_plot(egui_plot::PlotPoint::new(p[0], p[1]));
+        if let Some(last) = last {
+            length += last.distance(here);
+            if length > MAX_DASHED_LENGTH {
+                break;
+            }
+        }
+        last = Some(here);
+    }
+    length
 }
 /// The typical time between samples of a history, in seconds.
 fn sample_spacing(h: &VecDeque<[f64; 2]>) -> Option<f64> {

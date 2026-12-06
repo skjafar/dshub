@@ -1,5 +1,6 @@
 ## Unreleased
 
+- A zoomed or moved Plot draws quickly. Before, a zoomed view drew each trace along all of its length, and a dashed trace made one shape for each dash. On noisy data, one frame took minutes. Now a Plot draws only the visible time, with a margin. A dashed trace that is very long on the screen is drawn as a solid line.
 - A Plot keeps every sample its window shows: the "Samples kept per trace" preference is now a minimum, and history covers the longest open Plot window (up to two million samples per trace). Before, 20,000 samples at 10 Hz held only about 33 minutes, so a 1 h window never filled.
 - A window chosen for a Plot applies to the view even when it is not following live.
 - Plot windows can be typed in the Custom field beside the window list, for example `45 min`, `2 h` or `1 h 30 min`, up to 7 days; the Preferences default window also goes up to 7 days.
