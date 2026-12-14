@@ -57,21 +57,26 @@ pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
 
 /// A compact segmented choice between a few values.
 pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, value: &mut T, options: &[(T, &str)]) {
+    let palette = super::theme::of(ui);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.;
         for (option, label) in options {
             let selected = *value == *option;
             let text = egui::RichText::new(*label);
-            let button = egui::Button::new(if selected {
-                text.color(super::theme::of(ui).accent)
+            // The chosen segment is filled; the others are only outlined, so
+            // the group reads as one choice and not as a row of buttons.
+            let button = if selected {
+                egui::Button::new(text.color(palette.accent).strong())
+                    .fill(palette.accent.gamma_multiply(if ui.visuals().dark_mode {
+                        0.38
+                    } else {
+                        0.24
+                    }))
+                    .stroke(egui::Stroke::new(1_f32, palette.accent))
             } else {
-                text
-            })
-            .fill(if selected {
-                ui.visuals().selection.bg_fill
-            } else {
-                ui.visuals().widgets.inactive.weak_bg_fill
-            })
+                // The theme's own outline, which brightens on hover.
+                egui::Button::new(text.color(palette.text_weak)).fill(egui::Color32::TRANSPARENT)
+            }
             // Reported to assistive technology as the chosen segment.
             .selected(selected);
             let response = ui.add(button);
@@ -81,7 +86,7 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, value: &mut T, options:
                 ui.painter().hline(
                     rect.x_range().shrink(3.),
                     rect.bottom() - 1.5,
-                    egui::Stroke::new(2_f32, super::theme::of(ui).accent),
+                    egui::Stroke::new(2_f32, palette.accent),
                 );
             }
             if response.clicked() {
@@ -185,16 +190,7 @@ pub fn device_chip(ui: &egui::Ui, session: &super::session::Session) -> egui::te
                 0.,
                 TextFormat::simple(small.clone(), palette.text_weak),
             );
-            let (role, label) = if session.controlled() {
-                (Role::Accent, "  CONTROL")
-            } else {
-                (Role::Warn, "  NO CONTROL")
-            };
-            job.append(
-                label,
-                0.,
-                TextFormat::simple(small.clone(), colors::role(ui, role)),
-            );
+            // Control has its own segment beside the chip (`control_segment`).
             if session.exposure().is_some() {
                 job.append(
                     "  UNSECURED",
@@ -206,6 +202,76 @@ pub fn device_chip(ui: &egui::Ui, session: &super::session::Session) -> egui::te
         None => job.append(state, 0., TextFormat::simple(body, palette.text)),
     }
     job
+}
+
+/// The Control state beside the device chip: a lock and a word, so the
+/// permission to write is clear from across the room in both themes.
+pub fn control_segment(ui: &mut egui::Ui, controlled: bool) -> egui::Response {
+    let (role, icon, text, hover) = if controlled {
+        (
+            Role::Accent,
+            super::icons::UNLOCKED,
+            "Control held",
+            "This session may write values and send commands",
+        )
+    } else {
+        (
+            Role::Warn,
+            super::icons::LOCKED,
+            "Read-only",
+            "Another interface holds Control, or this session has not taken it. \
+             Writes and commands are blocked.",
+        )
+    };
+    let color = colors::role(ui, role);
+    ui.label(egui::RichText::new(format!("{icon} {text}")).color(color))
+        .on_hover_text(hover)
+}
+
+/// Counts of write and command outcomes that need attention, each in its
+/// role colour with its shape; a count of zero is not shown. Returns true
+/// when a count was clicked.
+pub fn outcome_counts(ui: &mut egui::Ui, session: &super::session::Session) -> bool {
+    use super::session::OutcomeStatus;
+    let mut counts = [0_usize; 3];
+    for outcome in session.writes.values().chain(session.commands.values()) {
+        match outcome.status {
+            OutcomeStatus::Sending => counts[0] += 1,
+            OutcomeStatus::Unknown => counts[1] += 1,
+            OutcomeStatus::Refused => counts[2] += 1,
+            OutcomeStatus::Confirmed => {}
+        }
+    }
+    let mut clicked = false;
+    let kinds = [
+        (
+            Role::Info,
+            "writing",
+            "Writes or commands sent and waiting for the device to reply",
+        ),
+        (
+            Role::Warn,
+            "no ack",
+            "Writes or commands with no acknowledgement: the outcome is unknown",
+        ),
+        (
+            Role::Error,
+            "refused",
+            "Writes or commands the device refused",
+        ),
+    ];
+    for (count, (role, word, hover)) in counts.into_iter().zip(kinds) {
+        if count == 0 {
+            continue;
+        }
+        let text = egui::RichText::new(format!("{} {count} {word}", colors::mark(role)))
+            .color(colors::role(ui, role));
+        clicked |= ui
+            .add(egui::Button::new(text).frame(false))
+            .on_hover_text(format!("{hover}. Click to open the Activity Log."))
+            .clicked();
+    }
+    clicked
 }
 
 /// Outlines a field whose value is changed but not yet saved or sent;

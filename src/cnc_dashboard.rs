@@ -166,9 +166,11 @@ fn operator(profile: &Profile) -> Vec<Widget> {
     let commands = column(
         vec![
             buttons(
+                // Reset E-stop sits at the far end, away from the stop
+                // button, so a hurried click cannot land on it.
                 vec![
-                    button(15, "Reset E-stop", true),
                     button(16, "Clear errors", true),
+                    button(15, "Reset E-stop", true),
                 ],
                 commands_width,
                 command_height,

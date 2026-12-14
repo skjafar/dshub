@@ -34,4 +34,4 @@ The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering 
 
 ## Design direction
 
-DSHub serves embedded engineers inspecting raw device data and operators monitoring equipment. The interface should be calm, precise and capable: dark-first, dense, readable and explicit about current device state. Use tonal hierarchy, restrained cyan accents and stable numeric alignment. Status information must remain distinguishable in both dark and light themes. Avoid decoration and animation that compete with device information.
+DSHub serves embedded engineers inspecting raw device data and operators monitoring equipment. The interface should be calm, precise and capable: dense, readable and explicit about current device state. Use tonal hierarchy and stable numeric alignment. Status information must remain distinguishable in both dark and light themes. Slight decorative animation is permitted, but avoid decoration and animation that compete with device information.

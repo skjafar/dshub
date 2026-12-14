@@ -125,66 +125,142 @@ pub fn show(
             );
         }
     });
-    ui.weak("Addresses follow row order and array length. Read-only registers precede writable registers.");
+    let expanded_id = egui::Id::new(("map-expanded", pane, space));
+    let mut expanded: std::collections::HashSet<String> =
+        ui.data(|d| d.get_temp(expanded_id)).unwrap_or_default();
+    ui.horizontal(|ui| {
+        ui.weak(
+            "Addresses follow row order and array length. \
+             Read-only registers precede writable registers.",
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.button("Collapse all").clicked() {
+                expanded.clear();
+            }
+            if ui.button("Expand all").clicked() {
+                expanded = rows.iter().map(|r| r.name.clone()).collect();
+            }
+        });
+    });
     let mut remove = None;
     let mut movement = None;
+    // The name field to focus after a keyboard move, so the moved row keeps it.
+    let mut focus_after_move = None;
     let mut address = 0usize;
     let len = rows.len();
+    let palette = super::theme::of(ui);
     egui::ScrollArea::both()
         .id_salt("map-table")
         .show(ui, |ui| {
-            egui::Grid::new("map-entries")
-                .striped(true)
-                .spacing(egui::vec2(10., 6.))
-                .show(ui, |ui| {
-                    for label in [
-                        "Address",
-                        "Name",
-                        "Type",
-                        "Array",
-                        "Length",
-                        "Access",
-                        "Details",
-                        "Order / Remove",
-                    ] {
+            ui.spacing_mut().item_spacing.x = 8.;
+            ui.horizontal(|ui| {
+                for (label, width) in COLUMNS {
+                    cell(ui, width, |ui| {
                         ui.label(super::theme::caption(ui, label));
+                    });
+                }
+            });
+            let mut previous_writable = None;
+            let list_id = ui.id();
+            for (index, row) in rows.iter_mut().enumerate() {
+                let before = saved_rows.get(&row.name);
+                let differs = |f: &dyn Fn(&Row) -> bool| before.is_none_or(|(_, r)| f(r));
+                let moved = before.is_none_or(|(a, _)| *a != address);
+                let row_address = address;
+                address += if row.array { row.count } else { 1 };
+                let old_name = row.name.clone();
+                let open = expanded.contains(&row.name);
+                let metadata = match space {
+                    Space::Register => Some(&mut draft.registers_metadata),
+                    Space::Parameter => Some(&mut draft.parameters_metadata),
+                    Space::SysRegister => None,
+                };
+                let has_details = metadata
+                    .as_ref()
+                    .is_some_and(|m| m.get(&row.name).is_some_and(|m| *m != Metadata::default()));
+                let details_changed = match (&metadata, saved_meta) {
+                    (Some(m), Some(saved)) => {
+                        let set = |m: &std::collections::BTreeMap<String, Metadata>| {
+                            m.get(&row.name)
+                                .filter(|m| **m != Metadata::default())
+                                .cloned()
+                        };
+                        set(m) != set(saved)
                     }
-                    ui.end_row();
-                    let palette = super::theme::of(ui);
-                    let mut previous_writable = None;
-                    for (index, row) in rows.iter_mut().enumerate() {
-                        let row_top = ui.cursor().top();
-                        if space == Space::Register
-                            && previous_writable == Some(false)
-                            && row.writable
-                        {
-                            // Halfway into the grid's row spacing, across the
-                            // rows laid out so far.
-                            let rect = ui.min_rect();
-                            controls::access_boundary(
-                                ui.painter(),
-                                &palette,
-                                rect.x_range(),
-                                row_top - 3.,
-                            );
+                    _ => false,
+                };
+                let line = ui.horizontal(|ui| {
+                    cell(ui, COLUMNS[0].1, |ui| {
+                        let icon = if open {
+                            super::icons::COLLAPSE
+                        } else {
+                            super::icons::EXPAND
+                        };
+                        let text = if has_details {
+                            egui::RichText::new(format!("{icon}•")).color(palette.accent)
+                        } else {
+                            egui::RichText::new(icon).color(palette.text_weak)
+                        };
+                        let toggle =
+                            ui.add(egui::Button::new(text).frame(false))
+                                .on_hover_text(if open {
+                                    "Hide the details"
+                                } else if has_details {
+                                    "Show the details (unit, description, scaling, labels)"
+                                } else {
+                                    "Add details (unit, description, scaling, labels)"
+                                });
+                        if toggle.clicked() {
+                            if open {
+                                expanded.remove(&row.name);
+                            } else {
+                                expanded.insert(row.name.clone());
+                            }
                         }
-                        previous_writable = Some(row.writable);
-                        let before = saved_rows.get(&row.name);
-                        let differs = |f: &dyn Fn(&Row) -> bool| before.is_none_or(|(_, r)| f(r));
-                        let moved = before.is_none_or(|(a, _)| *a != address);
+                        mark_unsaved(ui, toggle, details_changed);
+                    });
+                    cell(ui, COLUMNS[1].1, |ui| {
                         let handle = ui
-                            .dnd_drag_source(ui.id().with(("map-row", index)), index, |ui| {
-                                ui.monospace(format!("{} {address}", super::icons::DRAG));
+                            .dnd_drag_source(list_id.with(("map-row", index)), index, |ui| {
+                                ui.monospace(format!("{} {row_address}", super::icons::DRAG));
                             })
-                            .response;
+                            .response
+                            .on_hover_text("Drag to move this row");
                         mark_unsaved(ui, handle, moved);
-                        address += if row.array { row.count } else { 1 };
-                        let old_name = row.name.clone();
-                        let name =
-                            ui.add_sized([220., 22.], egui::TextEdit::singleline(&mut row.name));
+                    });
+                    cell(ui, COLUMNS[2].1, |ui| {
+                        let name_id = |i: usize| list_id.with(("map-name", i));
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut row.name)
+                                .id(name_id(index))
+                                .desired_width(COLUMNS[2].1 - 4.),
+                        );
+                        // Alt+Up and Alt+Down move the row whose name has focus.
+                        if name.has_focus() {
+                            let (up, down) = ui.input_mut(|i| {
+                                (
+                                    i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowUp),
+                                    i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowDown),
+                                )
+                            });
+                            let to = if up && index > 0 {
+                                Some(index - 1)
+                            } else if down && index + 1 < len {
+                                Some(index + 1)
+                            } else {
+                                None
+                            };
+                            if let Some(to) = to {
+                                movement = Some((index, to));
+                                focus_after_move = Some(name_id(to));
+                            }
+                        }
+                        let name = name.on_hover_text("Alt+Up and Alt+Down move this row");
                         mark_unsaved(ui, name, before.is_none());
+                    });
+                    cell(ui, COLUMNS[3].1, |ui| {
                         let ty = egui::ComboBox::from_id_salt(("type", index))
-                            .width(90.)
+                            .width(COLUMNS[3].1 - 8.)
                             .selected_text(row.data_type)
                             .show_ui(ui, |ui| {
                                 for ty in DataType::DECLARABLE {
@@ -193,18 +269,24 @@ pub fn show(
                             })
                             .response;
                         mark_unsaved(ui, ty, differs(&|r| r.data_type != row.data_type));
+                    });
+                    cell(ui, COLUMNS[4].1, |ui| {
                         let array = ui.checkbox(&mut row.array, "");
                         mark_unsaved(ui, array, differs(&|r| r.array != row.array));
+                    });
+                    cell(ui, COLUMNS[5].1, |ui| {
                         let count = ui.add_enabled(
                             row.array,
                             super::widgets::typed(egui::DragValue::new(&mut row.count))
                                 .range(1..=65536),
                         );
                         mark_unsaved(ui, count, row.array && differs(&|r| r.count != row.count));
+                    });
+                    cell(ui, COLUMNS[6].1, |ui| {
                         if space == Space::Register {
                             let writable = row.writable;
                             let access = egui::ComboBox::from_id_salt(("access", index))
-                                .width(100.)
+                                .width(COLUMNS[6].1 - 8.)
                                 .selected_text(if row.writable {
                                     "Read/write"
                                 } else {
@@ -217,124 +299,114 @@ pub fn show(
                                 .response;
                             mark_unsaved(ui, access, differs(&|r| r.writable != writable));
                         } else {
-                            ui.label(if space == Space::Parameter {
-                                "Read/write"
-                            } else {
-                                "Read-only"
-                            });
+                            ui.label("Read/write");
                         }
-                        if space != Space::SysRegister {
-                            let metadata = if space == Space::Register {
-                                &mut draft.registers_metadata
-                            } else {
-                                &mut draft.parameters_metadata
-                            };
-                            if old_name != row.name && !metadata.contains_key(&row.name) {
-                                if let Some(value) = metadata.remove(&old_name) {
-                                    metadata.insert(row.name.clone(), value);
-                                }
-                            }
-                            // Opening Details adds an empty entry; that is no change.
-                            let set = |m: &std::collections::BTreeMap<String, Metadata>| {
-                                m.get(&row.name)
-                                    .filter(|m| **m != Metadata::default())
-                                    .cloned()
-                            };
-                            let meta_changed = saved_meta.is_some_and(|m| set(m) != set(metadata));
-                            ui.push_id(("details", index), |ui| {
-                                let details = ui.menu_button("Details…", |ui| {
-                                    let meta = metadata.entry(row.name.clone()).or_default();
-                                    ui.label("Unit");
-                                    ui.text_edit_singleline(&mut meta.unit);
-                                    ui.label("Description");
-                                    ui.text_edit_multiline(&mut meta.description);
-                                    let mut delete = None;
-                                    for (i, value) in meta.value_list.iter_mut().enumerate() {
-                                        ui.horizontal(|ui| {
-                                            ui.add(
-                                                egui::TextEdit::singleline(&mut value.value)
-                                                    .desired_width(60.)
-                                                    .hint_text("Value"),
-                                            );
-                                            ui.add(
-                                                egui::TextEdit::singleline(&mut value.label)
-                                                    .desired_width(140.)
-                                                    .hint_text("Label"),
-                                            );
-                                            if ui.small_button(super::icons::CLOSE).clicked() {
-                                                delete = Some(i);
-                                            }
-                                        });
-                                    }
-                                    if let Some(i) = delete {
-                                        meta.value_list.remove(i);
-                                    }
-                                    if ui.button("Add value label").clicked() {
-                                        meta.value_list.push(ValueLabel {
-                                            value: "0".into(),
-                                            label: String::new(),
-                                        });
-                                    }
-                                });
-                                mark_unsaved(ui, details.response, meta_changed);
-                            });
-                        } else {
-                            ui.weak("Protocol");
+                    });
+                    cell(ui, COLUMNS[7].1, |ui| {
+                        // Moves stay inside the row's access group.
+                        let up = index > 0
+                            && original
+                                .get(index - 1)
+                                .is_some_and(|r| r.writable == row.writable);
+                        let down = original
+                            .get(index + 1)
+                            .is_some_and(|r| r.writable == row.writable);
+                        if ui
+                            .add_enabled(up, egui::Button::new(super::icons::MOVE_UP))
+                            .on_hover_text("Move up (Alt+Up)")
+                            .clicked()
+                        {
+                            movement = Some((index, index - 1));
                         }
-                        ui.horizontal(|ui| {
-                            if ui.add_enabled(index > 0, egui::Button::new("Up")).clicked() {
-                                movement = Some((index, index - 1));
-                            }
-                            if ui
-                                .add_enabled(index + 1 < len, egui::Button::new("Down"))
-                                .clicked()
-                            {
-                                movement = Some((index, index + 1));
-                            }
-                            if ui.small_button("Remove").clicked() {
-                                remove = Some(index);
-                            }
-                        });
-                        let row_rect = egui::Rect::from_min_max(
-                            egui::pos2(ui.min_rect().left(), row_top),
-                            egui::pos2(ui.min_rect().right(), ui.min_rect().bottom()),
-                        );
-                        let response = ui.interact(
-                            row_rect,
-                            ui.id().with(("row-drop", index)),
-                            egui::Sense::hover(),
-                        );
-                        if let Some(source) = response.dnd_hover_payload::<usize>() {
-                            if *source < original.len()
-                                && original[*source].writable == row.writable
-                                && *source != index
-                            {
-                                let y = if *source < index {
-                                    row_rect.bottom()
-                                } else {
-                                    row_rect.top()
-                                };
-                                ui.painter().line_segment(
-                                    [
-                                        egui::pos2(row_rect.left(), y),
-                                        egui::pos2(row_rect.right(), y),
-                                    ],
-                                    egui::Stroke::new(2_f32, colors::role(ui, Role::Accent)),
-                                );
-                                if response.dnd_release_payload::<usize>().is_some() {
-                                    movement = Some((*source, index));
-                                }
-                            }
+                        if ui
+                            .add_enabled(down, egui::Button::new(super::icons::MOVE_DOWN))
+                            .on_hover_text("Move down (Alt+Down)")
+                            .clicked()
+                        {
+                            movement = Some((index, index + 1));
                         }
-                        ui.end_row();
-                    }
+                        let trash = egui::RichText::new(super::icons::REMOVE)
+                            .color(colors::role(ui, Role::Error));
+                        if ui
+                            .button(trash)
+                            .on_hover_text("Remove this row. Revert undoes it until you save.")
+                            .clicked()
+                        {
+                            remove = Some(index);
+                        }
+                    });
                 });
+                let row_rect = line.response.rect;
+                if space == Space::Register && previous_writable == Some(false) && row.writable {
+                    controls::access_boundary(
+                        ui.painter(),
+                        &palette,
+                        row_rect.x_range(),
+                        row_rect.top() - ui.spacing().item_spacing.y / 2.,
+                    );
+                }
+                previous_writable = Some(row.writable);
+                // A renamed row keeps its details and its open state.
+                if old_name != row.name {
+                    if let Some(metadata) = metadata {
+                        if !metadata.contains_key(&row.name) {
+                            if let Some(value) = metadata.remove(&old_name) {
+                                metadata.insert(row.name.clone(), value);
+                            }
+                        }
+                    }
+                    if expanded.remove(&old_name) {
+                        expanded.insert(row.name.clone());
+                    }
+                }
+                let response = ui.interact(
+                    row_rect,
+                    list_id.with(("row-drop", index)),
+                    egui::Sense::hover(),
+                );
+                if let Some(source) = response.dnd_hover_payload::<usize>() {
+                    if *source < original.len()
+                        && original[*source].writable == row.writable
+                        && *source != index
+                    {
+                        let y = if *source < index {
+                            row_rect.bottom()
+                        } else {
+                            row_rect.top()
+                        };
+                        ui.painter().hline(
+                            row_rect.x_range(),
+                            y,
+                            egui::Stroke::new(2_f32, colors::role(ui, Role::Accent)),
+                        );
+                        if response.dnd_release_payload::<usize>().is_some() {
+                            movement = Some((*source, index));
+                        }
+                    }
+                }
+                if expanded.contains(&row.name) {
+                    let metadata = match space {
+                        Space::Register => Some(&mut draft.registers_metadata),
+                        Space::Parameter => Some(&mut draft.parameters_metadata),
+                        Space::SysRegister => None,
+                    };
+                    if let (Some(metadata), Some(saved)) = (metadata, saved_meta) {
+                        ui.push_id(("details", index), |ui| {
+                            details_panel(ui, metadata, saved, &row.name);
+                        });
+                    }
+                }
+            }
         });
+    ui.data_mut(|d| d.insert_temp(expanded_id, expanded));
     if let Some(i) = remove {
         rows.remove(i);
     }
     if let Some((a, b)) = movement {
         move_row(rows, a, b);
+    }
+    if let Some(id) = focus_after_move {
+        ui.memory_mut(|m| m.request_focus(id));
     }
     if space == Space::Register {
         rows.sort_by_key(|r| r.writable);
@@ -353,6 +425,398 @@ pub fn show(
     for error in &parsed.errors {
         ui.colored_label(colors::role(ui, Role::Error), error);
     }
+}
+
+/// The Map Editor's columns: caption and width. Rows and the header share
+/// them, so every field lines up.
+const COLUMNS: [(&str, f32); 8] = [
+    ("", 26.),
+    ("Address", 64.),
+    ("Name", 230.),
+    ("Type", 108.),
+    ("Array", 44.),
+    ("Length", 72.),
+    ("Access", 116.),
+    ("Row", 118.),
+];
+const ROW_HEIGHT: f32 = 26.;
+
+/// One fixed-width cell of a row, so columns line up whatever they hold.
+fn cell<R>(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, ROW_HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_width(width);
+            ui.set_min_height(ROW_HEIGHT);
+            add(ui)
+        },
+    )
+    .inner
+}
+
+/// The details of one entry, below its row: unit, description, scaling,
+/// write limits, value labels and bit names. A copy is edited, so opening
+/// the panel never adds an empty entry that would mark the draft changed.
+fn details_panel(
+    ui: &mut egui::Ui,
+    metadata: &mut std::collections::BTreeMap<String, Metadata>,
+    saved: &std::collections::BTreeMap<String, Metadata>,
+    name: &str,
+) {
+    let palette = super::theme::of(ui);
+    let before = saved.get(name).cloned().unwrap_or_default();
+    let mut edited = metadata.get(name).cloned().unwrap_or_default();
+    let m = &mut edited;
+    egui::Frame::new()
+        .fill(palette.raised)
+        .stroke(egui::Stroke::new(1_f32, palette.ghost_strong))
+        .corner_radius(super::theme::RADIUS_CARD)
+        .inner_margin(egui::Margin::same(10))
+        .outer_margin(egui::Margin {
+            left: COLUMNS[0].1 as i8,
+            right: 0,
+            top: 2,
+            bottom: 6,
+        })
+        .show(ui, |ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 24.;
+                group(ui, "General", 260., |ui| {
+                    ui.label("Unit");
+                    let unit = ui.add(egui::TextEdit::singleline(&mut m.unit).desired_width(240.));
+                    mark_unsaved(ui, unit, m.unit != before.unit);
+                    ui.label("Description");
+                    let description = ui.add(
+                        egui::TextEdit::multiline(&mut m.description)
+                            .desired_rows(3)
+                            .desired_width(240.),
+                    );
+                    mark_unsaved(ui, description, m.description != before.description);
+                });
+                group(ui, "Engineering", 220., |ui| {
+                    egui::Grid::new("engineering")
+                        .num_columns(2)
+                        .spacing(egui::vec2(8., 6.))
+                        .show(ui, |ui| {
+                            for (label, hint, field, was) in [
+                                (
+                                    "Scale",
+                                    "Engineering value = value × scale + offset",
+                                    &mut m.scale,
+                                    before.scale,
+                                ),
+                                (
+                                    "Offset",
+                                    "Added after scaling",
+                                    &mut m.offset,
+                                    before.offset,
+                                ),
+                                (
+                                    "Minimum",
+                                    "Writes below this engineering value are refused",
+                                    &mut m.min,
+                                    before.min,
+                                ),
+                                (
+                                    "Maximum",
+                                    "Writes above this engineering value are refused",
+                                    &mut m.max,
+                                    before.max,
+                                ),
+                            ] {
+                                ui.label(label).on_hover_text(hint);
+                                let response = optional_number(ui, label, field);
+                                mark_unsaved(ui, response, *field != was);
+                                ui.end_row();
+                            }
+                        });
+                    ui.weak("value × scale + offset");
+                });
+                group(ui, "Value labels", 250., |ui| {
+                    let mut remove = None;
+                    for (i, v) in m.value_list.iter_mut().enumerate() {
+                        let was = before.value_list.get(i);
+                        ui.horizontal(|ui| {
+                            let value = ui.add(
+                                egui::TextEdit::singleline(&mut v.value)
+                                    .desired_width(60.)
+                                    .hint_text("Value"),
+                            );
+                            mark_unsaved(ui, value, was.is_none_or(|w| w.value != v.value));
+                            let label = ui.add(
+                                egui::TextEdit::singleline(&mut v.label)
+                                    .desired_width(130.)
+                                    .hint_text("Label"),
+                            );
+                            mark_unsaved(ui, label, was.is_none_or(|w| w.label != v.label));
+                            if ui
+                                .small_button(super::icons::CLOSE)
+                                .on_hover_text("Remove this label")
+                                .clicked()
+                            {
+                                remove = Some(i);
+                            }
+                        });
+                    }
+                    if let Some(i) = remove {
+                        m.value_list.remove(i);
+                    }
+                    if ui.button("Add value label").clicked() {
+                        m.value_list.push(ValueLabel {
+                            value: "0".into(),
+                            label: "State".into(),
+                        });
+                    }
+                });
+                // Bit names label Status Matrix cells.
+                group(ui, "Bit names", BIT_GROUP_WIDTH, |ui| {
+                    bit_names(ui, m, &before)
+                });
+            });
+        });
+    if edited == Metadata::default() {
+        metadata.remove(name);
+    } else if metadata.get(name) != Some(&edited) {
+        metadata.insert(name.to_string(), edited);
+    }
+}
+
+const BIT_GROUP_WIDTH: f32 = 290.;
+const BIT_FIELD_WIDTH: f32 = 44.;
+
+/// The rows of the bit names table in bit order; equal bits keep their
+/// stored order.
+fn bit_order(bits: &[BitLabel]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..bits.len()).collect();
+    order.sort_by_key(|&i| bits[i].bit);
+    order
+}
+
+/// Whether more than one name is given to `bit`.
+fn named_twice(bits: &[BitLabel], bit: u8) -> bool {
+    bits.iter().filter(|b| b.bit == bit).count() > 1
+}
+
+/// The bit names table: Bit | Name | remove, in fixed columns and in bit
+/// order. The order is kept while a field is in use, so a row never moves
+/// under the pointer or the caret.
+fn bit_names(ui: &mut egui::Ui, m: &mut Metadata, before: &Metadata) {
+    let order_id = ui.id().with("bit-order");
+    let busy = ui.ctx().dragged_id().is_some() || ui.memory(|mem| mem.focused().is_some());
+    let order = ui
+        .data(|d| d.get_temp::<Vec<usize>>(order_id))
+        .filter(|kept| busy && kept.len() == m.bits.len())
+        .unwrap_or_else(|| bit_order(&m.bits));
+    ui.data_mut(|d| d.insert_temp(order_id, order.clone()));
+    let spacing = ui.spacing().item_spacing.x;
+    let close_width = ui.spacing().interact_size.y;
+    let name_width = BIT_GROUP_WIDTH - BIT_FIELD_WIDTH - close_width - 2. * spacing - 22.;
+    if !m.bits.is_empty() {
+        ui.horizontal(|ui| {
+            let weak = super::theme::of(ui).text_weak;
+            ui.allocate_ui_with_layout(
+                egui::vec2(BIT_FIELD_WIDTH, 14.),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.set_width(BIT_FIELD_WIDTH);
+                    ui.label(egui::RichText::new("Bit").small().color(weak));
+                },
+            );
+            ui.label(egui::RichText::new("Name").small().color(weak));
+        });
+    }
+    let mut remove = None;
+    for i in order {
+        let was = before.bits.get(i);
+        let twice = named_twice(&m.bits, m.bits[i].bit);
+        let b = &mut m.bits[i];
+        ui.push_id(("bit-name", i), |ui| {
+            ui.horizontal(|ui| {
+                let bit = ui.add_sized(
+                    [BIT_FIELD_WIDTH, ui.spacing().interact_size.y],
+                    egui::DragValue::new(&mut b.bit).range(0..=31),
+                );
+                mark_unsaved(ui, bit, was.is_none_or(|w| w.bit != b.bit));
+                let label =
+                    ui.add(egui::TextEdit::singleline(&mut b.label).desired_width(name_width));
+                mark_unsaved(ui, label, was.is_none_or(|w| w.label != b.label));
+                if ui
+                    .small_button(super::icons::CLOSE)
+                    .on_hover_text("Remove this bit name")
+                    .clicked()
+                {
+                    remove = Some(i);
+                }
+                if twice {
+                    ui.label(
+                        egui::RichText::new(super::icons::WARNING)
+                            .color(colors::role(ui, Role::Warn)),
+                    )
+                    .on_hover_text(format!("Bit {} has more than one name", b.bit));
+                }
+            });
+        });
+    }
+    if let Some(i) = remove {
+        m.bits.remove(i);
+    }
+    if ui.button("Add bit name").clicked() {
+        let bit = (0..32)
+            .find(|n| !m.bits.iter().any(|b| b.bit == *n))
+            .unwrap_or(0);
+        m.bits.push(BitLabel {
+            bit,
+            label: format!("BIT_{bit}"),
+        });
+    }
+}
+
+/// A titled column of the details panel.
+fn group(ui: &mut egui::Ui, title: &str, width: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.vertical(|ui| {
+        ui.set_width(width);
+        ui.label(super::theme::caption(ui, title));
+        add(ui);
+    });
+}
+
+/// An optional number field: empty means none. The typed text is kept while
+/// the field has focus, so a half-typed number is not reformatted.
+pub(super) fn optional_number(
+    ui: &mut egui::Ui,
+    salt: &str,
+    value: &mut Option<f64>,
+) -> egui::Response {
+    let id = ui.id().with(salt);
+    let mut text = ui
+        .data(|d| d.get_temp::<String>(id))
+        .unwrap_or_else(|| value.map(format_number).unwrap_or_default());
+    let response = ui.add(
+        egui::TextEdit::singleline(&mut text)
+            .hint_text("none")
+            .desired_width(120.),
+    );
+    if response.changed() {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            *value = None;
+        } else if let Ok(v) = trimmed.parse::<f64>() {
+            *value = v.is_finite().then_some(v);
+        }
+    }
+    if response.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, text));
+    } else {
+        ui.data_mut(|d| d.remove_temp::<String>(id));
+    }
+    response
+}
+
+/// What each protocol-defined system register holds (PROTOCOL.md).
+fn system_purpose(name: &str) -> &'static str {
+    match name {
+        "DS_PACKET_COUNT" => "Data frames received with a valid CRC.",
+        "DS_ERROR_COUNT" => "Responses with a negative status.",
+        "CONTROL_INTERFACE" => "The transport that holds Control.",
+        "COUNTER_1HZ" => "A 1 Hz counter. The firmware must advance it; the library does not.",
+        _ => "Defined by the datastream library.",
+    }
+}
+
+/// The System Registers tab: the protocol's registers, read-only. Each row
+/// expands to show what the register holds.
+pub fn show_system(ui: &mut egui::Ui, profile: &Profile) {
+    ui.weak("System registers are preset by the datastream library and cannot be edited.");
+    let expanded_id = egui::Id::new("map-system-expanded");
+    let mut expanded: std::collections::HashSet<String> =
+        ui.data(|d| d.get_temp(expanded_id)).unwrap_or_default();
+    let palette = super::theme::of(ui);
+    egui::ScrollArea::both()
+        .id_salt("system-map-reference")
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 8.;
+            let columns = [
+                ("", COLUMNS[0].1),
+                ("Address", COLUMNS[1].1),
+                ("Name", COLUMNS[2].1),
+                ("Type", COLUMNS[3].1),
+                ("Access", COLUMNS[6].1),
+            ];
+            ui.horizontal(|ui| {
+                for (label, width) in columns {
+                    cell(ui, width, |ui| {
+                        ui.label(super::theme::caption(ui, label));
+                    });
+                }
+            });
+            for entry in profile.entries(Space::SysRegister) {
+                let open = expanded.contains(&entry.name);
+                ui.horizontal(|ui| {
+                    cell(ui, columns[0].1, |ui| {
+                        let icon = if open {
+                            super::icons::COLLAPSE
+                        } else {
+                            super::icons::EXPAND
+                        };
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    egui::RichText::new(icon).color(palette.text_weak),
+                                )
+                                .frame(false),
+                            )
+                            .on_hover_text(if open {
+                                "Hide the details"
+                            } else {
+                                "Show the details"
+                            })
+                            .clicked()
+                        {
+                            if open {
+                                expanded.remove(&entry.name);
+                            } else {
+                                expanded.insert(entry.name.clone());
+                            }
+                        }
+                    });
+                    cell(ui, columns[1].1, |ui| {
+                        ui.monospace(entry.address.to_string());
+                    });
+                    cell(ui, columns[2].1, |ui| {
+                        ui.label(&entry.name);
+                    });
+                    cell(ui, columns[3].1, |ui| {
+                        ui.monospace(entry.data_type.as_str());
+                    });
+                    cell(ui, columns[4].1, |ui| {
+                        ui.weak("Read-only");
+                    });
+                });
+                if open {
+                    egui::Frame::new()
+                        .fill(palette.raised)
+                        .stroke(egui::Stroke::new(1_f32, palette.ghost_strong))
+                        .corner_radius(super::theme::RADIUS_CARD)
+                        .inner_margin(egui::Margin::same(10))
+                        .outer_margin(egui::Margin {
+                            left: COLUMNS[0].1 as i8,
+                            right: 0,
+                            top: 2,
+                            bottom: 6,
+                        })
+                        .show(ui, |ui| {
+                            ui.label(system_purpose(&entry.name));
+                            ui.weak(format!(
+                                "Address {} · {} · read-only · defined by the protocol",
+                                entry.address,
+                                entry.data_type.as_str()
+                            ));
+                        });
+                }
+            }
+        });
+    ui.data_mut(|d| d.insert_temp(expanded_id, expanded));
 }
 
 fn move_row(rows: &mut Vec<Row>, from: usize, to: usize) {
@@ -404,5 +868,29 @@ mod reorder_tests {
         let before = generate(&table, Space::Register);
         move_row(&mut table, 0, 1);
         assert_eq!(generate(&table, Space::Register), before);
+    }
+}
+
+#[cfg(test)]
+mod bit_name_tests {
+    use super::*;
+    fn bits(numbers: &[u8]) -> Vec<BitLabel> {
+        numbers
+            .iter()
+            .map(|&bit| BitLabel {
+                bit,
+                label: format!("B{bit}"),
+            })
+            .collect()
+    }
+    #[test]
+    fn bit_names_show_in_bit_order_and_flag_a_bit_named_twice() {
+        let list = bits(&[12, 0, 15, 3, 3]);
+        let order: Vec<u8> = bit_order(&list).iter().map(|&i| list[i].bit).collect();
+        assert_eq!(order, [0, 3, 3, 12, 15]);
+        // Equal bits keep their stored order.
+        assert_eq!(bit_order(&list)[1..3], [3, 4]);
+        assert!(named_twice(&list, 3));
+        assert!(!named_twice(&list, 12));
     }
 }

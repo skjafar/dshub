@@ -256,7 +256,9 @@ pub fn dock_style(ui: &egui::Ui) -> egui_dock::Style {
         text_color: text,
     };
     style.tab.active = tab(p.surface, p.text, p.ghost);
-    style.tab.focused = tab(p.surface, p.text, p.ghost_strong);
+    // The tab of the pane with focus: accent outline and title, so the pane
+    // that takes keys and Ctrl+S is clear among many docked panes.
+    style.tab.focused = tab(p.surface, p.accent, p.accent);
     style.tab.hovered = tab(p.raised, p.text, Color32::TRANSPARENT);
     style.tab.inactive = tab(p.base, p.text_weak, Color32::TRANSPARENT);
     style.tab.active_with_kb_focus = style.tab.focused.clone();

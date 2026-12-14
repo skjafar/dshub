@@ -128,30 +128,35 @@ impl Viewer<'_> {
                     key(ui, "State");
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(colors::mark(role)).color(colors::role(ui, role)));
-                        ui.label(state);
+                        fit(ui, state);
                     });
                     ui.end_row();
                     if let Some(c) = &self.session.connection {
                         if let Some(name) = c.device_name.as_ref().or(device.map(|d| &d.board_name))
                         {
                             key(ui, "Name");
-                            ui.label(name);
+                            fit(ui, name.as_str());
                             ui.end_row();
                         }
                         key(ui, "Address");
-                        ui.monospace(format!("{}:{}", c.ip, c.port));
+                        fit(
+                            ui,
+                            RichText::new(format!("{}:{}", c.ip, c.port)).monospace(),
+                        );
                         ui.end_row();
                         key(ui, "Transport");
-                        ui.label(format!("{:?}", c.interface_type).to_uppercase());
+                        fit(ui, format!("{:?}", c.interface_type).to_uppercase());
                         ui.end_row();
                         key(ui, "Control");
                         if self.session.controlled() {
-                            ui.label(
+                            fit(
+                                ui,
                                 RichText::new("Held by this session")
                                     .color(colors::role(ui, Role::Accent)),
                             );
                         } else {
-                            ui.label(
+                            fit(
+                                ui,
                                 RichText::new(format!(
                                     "Held by {}",
                                     super::session::control_interface_name(c.control_state as i32)
@@ -163,7 +168,7 @@ impl Viewer<'_> {
                     }
                     if let Some(d) = device {
                         key(ui, "Board");
-                        ui.label(self.profile.board_type_name(d.board_type));
+                        fit(ui, self.profile.board_type_name(d.board_type));
                         ui.end_row();
                         key(ui, "Firmware");
                         ui.monospace(format!("0x{:04X}", d.firmware_version));
@@ -172,7 +177,7 @@ impl Viewer<'_> {
                         ui.monospace(d.device_id.to_string());
                         ui.end_row();
                         key(ui, "MAC");
-                        ui.monospace(&d.mac_address);
+                        fit(ui, RichText::new(&d.mac_address).monospace());
                         ui.end_row();
                     }
                 });
@@ -202,7 +207,7 @@ impl Viewer<'_> {
                             .get(&(Space::SysRegister, e.address))
                             .filter(|r| r.valid)
                             .map_or("—".into(), |r| e.format(r.value));
-                        ui.monospace(value);
+                        fit(ui, RichText::new(value).monospace());
                         ui.end_row();
                     }
                 });
@@ -213,7 +218,7 @@ impl Viewer<'_> {
                 .spacing([16., 5.])
                 .show(ui, |ui| {
                     key(ui, "Name");
-                    ui.label(&self.profile.name);
+                    fit(ui, self.profile.name.as_str());
                     ui.end_row();
                     for s in Space::ALL {
                         key(ui, s.title());
@@ -251,7 +256,22 @@ impl Viewer<'_> {
                     || e.address.to_string() == search
             })
             .collect();
-        ui.horizontal(|ui| {
+        // A narrow pane (docked beside others or torn off) keeps the filter,
+        // Live and the format visible, and moves the file actions to a menu.
+        let full_width = if s == Space::SysRegister { 760. } else { 1040. };
+        let wide = ui.available_width() >= full_width;
+        let connected = self.session.connected();
+        let count = RichText::new(format!("{} entries", entries.len()))
+            .small()
+            .color(palette.text_weak);
+        let mut export_csv = false;
+        let mut read_all = false;
+        let read_all_button = |ui: &mut egui::Ui| {
+            ui.add_enabled(connected, egui::Button::new("Read all"))
+                .on_hover_text("Read every listed entry once")
+                .clicked()
+        };
+        let toolbar = |ui: &mut egui::Ui| {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut p.search)
                     .hint_text("Filter by name or address  /")
@@ -278,42 +298,58 @@ impl Viewer<'_> {
                     (DisplayFormat::Binary, "BIN"),
                 ],
             );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Registers and Parameters save and restore their own values.
-                if s != Space::SysRegister {
-                    super::values::buttons(ui, self.session, self.profile, p, s);
-                }
-                if ui.button("Export CSV").clicked() {
-                    let mut text = "address,name,type,value,valid\n".to_string();
-                    for e in &entries {
-                        let r = self.session.readings.get(&(s, e.address));
-                        text.push_str(&format!(
-                            "{},{},{},{},{}\n",
-                            e.address,
-                            csv_cell(&e.name),
-                            e.data_type,
-                            csv_cell(&r.map(|r| e.format(r.value)).unwrap_or_default()),
-                            r.is_some_and(|r| r.valid)
-                        ));
+            if wide {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Registers and Parameters save and restore their own values.
+                    if s != Space::SysRegister {
+                        super::values::buttons(ui, self.session, self.profile, p, s);
                     }
-                    self.session.export(text, "entries.csv", "csv");
-                }
-                if ui
-                    .add_enabled(self.session.connected(), egui::Button::new("Read all"))
-                    .on_hover_text("Read every listed entry once")
-                    .clicked()
-                {
-                    for e in &entries {
-                        self.session.read(s, e);
+                    export_csv |= ui.button("Export CSV").clicked();
+                    read_all |= read_all_button(ui);
+                    ui.label(count);
+                });
+            } else {
+                ui.separator();
+                read_all |= read_all_button(ui);
+                ui.menu_button("More", |ui| {
+                    if ui.button("Export CSV").clicked() {
+                        export_csv = true;
+                        ui.close();
                     }
-                }
-                ui.label(
-                    RichText::new(format!("{} entries", entries.len()))
-                        .small()
-                        .color(palette.text_weak),
-                );
-            });
-        });
+                    if s != Space::SysRegister {
+                        super::values::buttons(ui, self.session, self.profile, p, s);
+                    }
+                })
+                .response
+                .on_hover_text("Export CSV, save values and restore values");
+                ui.label(count);
+            }
+        };
+        if wide {
+            ui.horizontal(toolbar);
+        } else {
+            ui.horizontal_wrapped(toolbar);
+        }
+        if export_csv {
+            let mut text = "address,name,type,value,valid\n".to_string();
+            for e in &entries {
+                let r = self.session.readings.get(&(s, e.address));
+                text.push_str(&format!(
+                    "{},{},{},{},{}\n",
+                    e.address,
+                    csv_cell(&e.name),
+                    e.data_type,
+                    csv_cell(&r.map(|r| e.format(r.value)).unwrap_or_default()),
+                    r.is_some_and(|r| r.valid)
+                ));
+            }
+            self.session.export(text, "entries.csv", "csv");
+        }
+        if read_all {
+            for e in &entries {
+                self.session.read(s, e);
+            }
+        }
         if s != Space::SysRegister {
             super::values::dialog(ui.ctx(), self.session, self.profile, p, s);
         }
@@ -354,6 +390,7 @@ impl Viewer<'_> {
                 })
                 .collect::<Vec<String>>()
         };
+        let pane_clip = ui.clip_rect();
         let salt = (&p.id, "entries");
         let captions = |title: &str| table_fit::widest(ui, Small, [title.to_uppercase()]);
         let columns = [
@@ -368,8 +405,9 @@ impl Viewer<'_> {
                 table_fit::widest(ui, Small, entries.iter().map(|e| e.data_type.as_str()))
                     .max(captions("Type"))
             }),
+            // The value, then a fixed slot for its status icon.
             table_fit::column(ui, salt, 3, 150., || {
-                table_fit::widest(ui, Monospace, values()).max(captions("Value"))
+                (table_fit::widest(ui, Monospace, values()) + STATUS_SLOT).max(captions("Value"))
             }),
             table_fit::column(ui, salt, 4, 84., || {
                 table_fit::widest(
@@ -388,25 +426,11 @@ impl Viewer<'_> {
             table_fit::column(ui, salt, 5, 130., || {
                 (table_fit::widest(ui, Monospace, values()) + 12.).max(64.)
             }),
-            table_fit::column(ui, salt, 6, 130., || {
-                // A status mark, then its label.
-                16. + table_fit::widest(
-                    ui,
-                    Small,
-                    [
-                        "Read OK",
-                        "Unread",
-                        "Offline",
-                        "Stale",
-                        "refused",
-                        "Writing…",
-                        "Written",
-                        "Refused",
-                        "No ack",
-                    ],
-                )
-            }),
         ];
+        // Selectable labels would take a click or right-click on a row's text
+        // for themselves; the row menu copies names and values instead.
+        let selectable_labels = ui.style().interaction.selectable_labels;
+        ui.style_mut().interaction.selectable_labels = false;
         let mut table = egui_extras::TableBuilder::new(ui)
             .id_salt(salt)
             .striped(true)
@@ -426,7 +450,6 @@ impl Viewer<'_> {
                     ("Value", true),
                     ("Unit", false),
                     ("Write", true),
-                    ("Status", false),
                     ("", false),
                 ] {
                     header.col(|ui| {
@@ -492,7 +515,29 @@ impl Viewer<'_> {
                                 Some(_) => palette.text,
                                 None => palette.text_weak,
                             };
-                            ui.label(RichText::new(text).monospace().color(color));
+                            // A fixed slot keeps every number in line,
+                            // with or without a mark.
+                            let status = colors::value_status(
+                                connected,
+                                reading,
+                                p.auto.then_some(p.interval),
+                                self.session.writes.get(&(s, e.address)),
+                            );
+                            let (slot, _) = ui.allocate_exact_size(
+                                egui::vec2(STATUS_SLOT, ui.spacing().interact_size.y),
+                                egui::Sense::hover(),
+                            );
+                            let value = ui.label(RichText::new(text).monospace().color(color));
+                            if let Some((role, icon, problem)) = status {
+                                let mark = ui.put(
+                                    slot,
+                                    egui::Label::new(
+                                        RichText::new(icon).color(colors::role(ui, role)),
+                                    ),
+                                );
+                                mark.on_hover_text(&problem);
+                                value.on_hover_text(problem);
+                            }
                         });
                     });
                     row.col(|ui| {
@@ -528,20 +573,6 @@ impl Viewer<'_> {
                         }
                     });
                     row.col(|ui| {
-                        if let Some(outcome) = self.session.writes.get(&(s, e.address)) {
-                            colors::outcome_inline(ui, outcome);
-                        } else {
-                            let (role, label) =
-                                colors::reading(connected, reading, p.auto.then_some(p.interval));
-                            ui.label(
-                                RichText::new(colors::mark(role))
-                                    .small()
-                                    .color(colors::role(ui, role)),
-                            );
-                            ui.label(RichText::new(label).small().color(palette.text_weak));
-                        }
-                    });
-                    row.col(|ui| {
                         let hovered =
                             ui.rect_contains_pointer(ui.max_rect().expand2(egui::vec2(2000., 0.)));
                         if !(hovered || selected) {
@@ -560,19 +591,53 @@ impl Viewer<'_> {
                     let response = row.response();
                     let i = row.index();
                     if s == Space::Register && i > 0 && e.writable && !entries[i - 1].writable {
+                        // Clip to the pane: a row can be wider than the
+                        // pane, and the line must not cross a neighbour.
                         let rect = response.rect;
-                        let painter = egui::Painter::new(
-                            response.ctx.clone(),
-                            response.layer_id,
-                            rect.expand(1.),
-                        );
-                        controls::access_boundary(&painter, &palette, rect.x_range(), rect.top());
+                        let clip = rect.expand(1.).intersect(pane_clip);
+                        let painter =
+                            egui::Painter::new(response.ctx.clone(), response.layer_id, clip);
+                        controls::access_boundary(&painter, &palette, clip.x_range(), rect.top());
                     }
                     if response.clicked() {
                         clicked = Some(e.clone());
                     }
+                    // Right-click offers the row's actions even where the
+                    // hover buttons are out of view in a narrow pane.
+                    response.context_menu(|ui| {
+                        if ui
+                            .add_enabled(connected, egui::Button::new("Read"))
+                            .on_disabled_hover_text("Connect to a device first")
+                            .clicked()
+                        {
+                            actions.push(RowAction::Read(e.clone()));
+                            ui.close();
+                        }
+                        if ui.button("Plot").clicked() {
+                            actions.push(RowAction::Plot(e.clone()));
+                            ui.close();
+                        }
+                        ui.separator();
+                        if ui.button("Copy name").clicked() {
+                            ui.ctx().copy_text(e.name.clone());
+                            ui.close();
+                        }
+                        let value = reading.filter(|r| r.valid).map(|r| {
+                            p.format
+                                .format_with(e, r.value, self.profile.metadata(s, &e.name))
+                        });
+                        if ui
+                            .add_enabled(value.is_some(), egui::Button::new("Copy value"))
+                            .on_disabled_hover_text("No valid reading yet")
+                            .clicked()
+                        {
+                            ui.ctx().copy_text(value.unwrap_or_default());
+                            ui.close();
+                        }
+                    });
                 });
             });
+        ui.style_mut().interaction.selectable_labels = selectable_labels;
         // A new connection reads the rows in view once, so the table is not
         // a column of "Unread" until Live or Read all is found.
         let epoch_id = ui.id().with((&p.id, "read-epoch"));
@@ -747,9 +812,6 @@ impl Viewer<'_> {
             table_fit::column(ui, salt, 2, 260., || {
                 table_fit::widest(ui, Body, commands.iter().map(|c| c.description.as_str()))
             }),
-            table_fit::column(ui, salt, 3, 110., || {
-                16. + table_fit::widest(ui, Small, ["Writing…", "Written", "Refused", "No ack"])
-            }),
         ];
         let mut table = egui_extras::TableBuilder::new(ui)
             .id_salt(salt)
@@ -762,7 +824,7 @@ impl Viewer<'_> {
         table
             .column(egui_extras::Column::remainder().at_least(table_fit::MIN_COLUMN))
             .header(22., |mut header| {
-                for title in ["Code", "Command", "Description", "Result", ""] {
+                for title in ["Code", "Command", "Description", ""] {
                     header.col(|ui| {
                         ui.label(theme::caption(ui, title));
                     });
@@ -795,11 +857,6 @@ impl Viewer<'_> {
                         ui.label(RichText::new(&c.description).color(palette.text_weak));
                     });
                     row.col(|ui| {
-                        if let Some(outcome) = self.session.commands.get(&c.code) {
-                            colors::outcome_inline(ui, outcome);
-                        }
-                    });
-                    row.col(|ui| {
                         let label = if c.critical {
                             RichText::new("Send").color(warn)
                         } else {
@@ -812,6 +869,23 @@ impl Viewer<'_> {
                             .clicked()
                         {
                             send = Some(c.code);
+                        }
+                        // The last send's outcome beside its button: a
+                        // problem in its colour, a confirmed send as a
+                        // plain tick. The words are on hover.
+                        if let Some(outcome) = self.session.commands.get(&c.code) {
+                            let (icon, color) =
+                                match colors::value_status(true, None, None, Some(outcome)) {
+                                    Some((role, icon, _))
+                                        if outcome.status
+                                            != super::session::OutcomeStatus::Confirmed =>
+                                    {
+                                        (icon, colors::role(ui, role))
+                                    }
+                                    _ => (super::icons::CHECK, palette.text_weak),
+                                };
+                            ui.label(RichText::new(icon).color(color))
+                                .on_hover_text(outcome.label());
                         }
                     });
                 });
@@ -1374,37 +1448,52 @@ impl Viewer<'_> {
                 }
             }
             ui.data_mut(|d| d.insert_temp(custom, text));
-            ui.checkbox(&mut p.normalise, "Normalise").on_hover_text(
-                "Draw each trace as 0–100 % of its own range, so values of very different \
-                 size share the plot. The read-out still shows real values.",
-            );
-            if p.trace_average.values().any(|&n| n > 1) {
-                ui.checkbox(&mut p.show_raw, "Show raw")
-                    .on_hover_text("Also draw each averaged trace's raw samples, faintly");
-            }
-            ui.checkbox(&mut p.plot_stats, "Stats").on_hover_text(
-                "Current, minimum, maximum, mean, peak-to-peak and standard deviation of \
-                 each trace over the visible time, or between the cursors",
-            );
-            let mut cursors = p.cursors.is_some();
-            if ui
-                .checkbox(&mut cursors, "Cursors")
-                .on_hover_text("Two cursors, A and B, to drag over a span of time")
-                .changed()
-            {
-                p.cursors = cursors.then(|| {
-                    // A third and two thirds of the way across the view.
-                    let [from, to] = ui
-                        .ctx()
-                        .data(|d| d.get_temp::<[f64; 2]>(range_id))
-                        .unwrap_or_else(|| {
-                            let now = crate::communicator::now_ms() / 1000.;
-                            [now - 60., now]
-                        });
-                    let third = (to - from) / 3.;
-                    [from + third, to - third]
-                });
-            }
+            // Display options sit in one menu; its label counts those on, so
+            // a changed view is never hidden.
+            let on = [p.normalise, p.plot_stats, p.cursors.is_some(), p.show_raw]
+                .iter()
+                .filter(|&&on| on)
+                .count();
+            let view = if on == 0 {
+                "View".to_string()
+            } else {
+                format!("View · {on} on")
+            };
+            ui.menu_button(view, |ui| {
+                ui.checkbox(&mut p.normalise, "Normalise").on_hover_text(
+                    "Draw each trace as 0–100 % of its own range, so values of very different \
+                     size share the plot. The read-out still shows real values.",
+                );
+                if p.trace_average.values().any(|&n| n > 1) {
+                    ui.checkbox(&mut p.show_raw, "Show raw")
+                        .on_hover_text("Also draw each averaged trace's raw samples, faintly");
+                }
+                ui.checkbox(&mut p.plot_stats, "Stats").on_hover_text(
+                    "Current, minimum, maximum, mean, peak-to-peak and standard deviation of \
+                     each trace over the visible time, or between the cursors",
+                );
+                let mut cursors = p.cursors.is_some();
+                if ui
+                    .checkbox(&mut cursors, "Cursors")
+                    .on_hover_text("Two cursors, A and B, to drag over a span of time")
+                    .changed()
+                {
+                    p.cursors = cursors.then(|| {
+                        // A third and two thirds of the way across the view.
+                        let [from, to] = ui
+                            .ctx()
+                            .data(|d| d.get_temp::<[f64; 2]>(range_id))
+                            .unwrap_or_else(|| {
+                                let now = crate::communicator::now_ms() / 1000.;
+                                [now - 60., now]
+                            });
+                        let third = (to - from) / 3.;
+                        [from + third, to - third]
+                    });
+                }
+            })
+            .response
+            .on_hover_text("Normalise, statistics and cursors");
             ui.separator();
             let recording = self.session.recording.as_ref().map(|r| {
                 let seconds = (crate::communicator::now_ms() - r.started) / 1000.;
@@ -1444,34 +1533,38 @@ impl Viewer<'_> {
                     Err(e) => self.session.notice = e,
                 }
             }
-            if ui
-                .button("Export PNG")
-                .on_hover_text("Save an image of this plot")
-                .clicked()
-            {
-                ui.ctx()
-                    .data_mut(|d| d.insert_temp(egui::Id::new((&p.id, "png")), true));
-            }
-            if ui.button("Export CSV").clicked() {
-                let mut csv = "series,time,value\n".to_string();
-                for s in self.series.iter().filter(|s| p.plot_series.contains(&s.id)) {
-                    if let Some(h) = self
-                        .session
-                        .histories
-                        .get(&(s.binding.space, s.binding.address))
-                    {
-                        for point in h {
-                            csv.push_str(&format!(
-                                "{},{:.3},{}\n",
-                                csv_cell(&s.binding.name),
-                                point[0],
-                                point[1]
-                            ));
+            ui.menu_button("Export", |ui| {
+                if ui
+                    .button("Export PNG")
+                    .on_hover_text("Save an image of this plot")
+                    .clicked()
+                {
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(egui::Id::new((&p.id, "png")), true));
+                    ui.close();
+                }
+                if ui.button("Export CSV").clicked() {
+                    let mut csv = "series,time,value\n".to_string();
+                    for s in self.series.iter().filter(|s| p.plot_series.contains(&s.id)) {
+                        if let Some(h) = self
+                            .session
+                            .histories
+                            .get(&(s.binding.space, s.binding.address))
+                        {
+                            for point in h {
+                                csv.push_str(&format!(
+                                    "{},{:.3},{}\n",
+                                    csv_cell(&s.binding.name),
+                                    point[0],
+                                    point[1]
+                                ));
+                            }
                         }
                     }
+                    self.session.export(csv, "plot.csv", "csv");
+                    ui.close();
                 }
-                self.session.export(csv, "plot.csv", "csv");
-            }
+            });
         });
         // This Plot's own traces; others in the Profile are offered by Add
         // trace. Removing one takes it from this Plot alone.
@@ -1790,13 +1883,30 @@ impl Viewer<'_> {
             .legend(egui_plot::Legend::default().position(egui_plot::Corner::LeftTop))
             .height((ui.available_height() - 8. - caption - table).max(100.))
             .x_axis_formatter(|mark, _| clock::short_time(mark.value * 1000.))
+            // No grid lines closer than 24 px: dense minor lines are noise.
+            .grid_spacing(24.0..=300.0)
+            .y_axis_formatter(|mark, range| {
+                // A label at the bottom edge would collide with the time
+                // labels under the plot, so it is left out.
+                let span = range.end() - range.start();
+                if span > 0. && mark.value - range.start() < span * 0.03 {
+                    String::new()
+                } else {
+                    // egui_plot's own precision: one decimal per tenth of a step.
+                    let decimals = -mark.step_size.log10().round() as usize;
+                    egui::emath::format_with_decimals_in_range(mark.value, decimals..=decimals)
+                }
+            })
             // The crosshair read-out below lists every trace at once.
             .label_formatter(|_| None)
             .show_x(false)
             .show_y(false);
         // Pressing on a cursor drags the cursor, not the view.
+        // Ctrl+scroll and pinch zoom the whole interface, never the Plot;
+        // a plain scroll zooms the Plot (below).
         plot = plot
-            .allow_zoom(true)
+            .allow_zoom(false)
+            .allow_scroll(false)
             .allow_drag(dragging.is_none() && !near);
         if link.is_some() {
             plot = plot.link_axis(egui::Id::new("linked-plot-time-axis"), [true, false]);
@@ -1810,6 +1920,32 @@ impl Viewer<'_> {
 
         let response = theme::plot_tone(ui, |ui| {
             plot.show(ui, |plot_ui| {
+                // Scroll zooms the time axis around the pointer; Shift+scroll
+                // zooms the value axis. A Plot that follows live keeps
+                // following with the new window width.
+                if plot_ui.response().hovered() {
+                    let (delta, shift) = plot_ui
+                        .ctx()
+                        .input(|i| (i.smooth_scroll_delta, i.modifiers.shift));
+                    // egui turns Shift+wheel into a horizontal scroll.
+                    let amount = delta.x + delta.y;
+                    if amount != 0. {
+                        plot_ui
+                            .ctx()
+                            .input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
+                        let factor = (amount / 200.).exp();
+                        if shift {
+                            // The value axis is fitted while following, so a
+                            // value zoom stops following.
+                            p.auto = false;
+                            plot_ui.zoom_bounds_around_hovered(egui::vec2(1., factor));
+                        } else if p.auto {
+                            p.plot_span = (span / f64::from(factor)).clamp(0.1, 7. * 86_400.);
+                        } else {
+                            plot_ui.zoom_bounds_around_hovered(egui::vec2(factor, 1.));
+                        }
+                    }
+                }
                 // A newly chosen window applies to the view even when it is
                 // not following, ending at the newest sample shown.
                 if !p.auto && span_changed && newest.is_finite() {
@@ -2123,22 +2259,42 @@ impl Viewer<'_> {
         }
         let draft = p.draft.as_mut().unwrap();
         let dirty = draft.maps_differ(self.profile);
+        // The open tab lives in temporary memory; the Pane's saved fields
+        // give the first tab after a restart.
+        let tab_id = ui.id().with((&p.id, "map-tab"));
+        let mut tab = ui
+            .data(|d| d.get_temp::<MapTab>(tab_id))
+            .unwrap_or(if p.editing {
+                MapTab::Commands
+            } else {
+                MapTab::Entries(p.map_space)
+            });
         ui.horizontal(|ui| {
+            let mut chosen = tab;
             controls::segmented(
                 ui,
-                &mut p.map_space,
+                &mut chosen,
                 &[
-                    (Space::Register, "Registers"),
-                    (Space::Parameter, "Parameters"),
-                    (Space::SysRegister, "System Registers"),
+                    (MapTab::Entries(Space::Register), "Registers"),
+                    (MapTab::Entries(Space::Parameter), "Parameters"),
+                    (MapTab::Entries(Space::SysRegister), "System Registers"),
+                    (MapTab::Commands, "Commands"),
+                    (MapTab::BoardTypes, "Board types"),
                 ],
             );
-            ui.separator();
-            controls::segmented(
-                ui,
-                &mut p.editing,
-                &[(false, "Maps"), (true, "Commands / Metadata")],
-            );
+            if chosen != tab {
+                tab = chosen;
+                ui.data_mut(|d| d.insert_temp(tab_id, tab));
+                // The Pane keeps its existing fields: the space shown, and
+                // whether a non-map tab is open.
+                match tab {
+                    MapTab::Entries(space) => {
+                        p.map_space = space;
+                        p.editing = false;
+                    }
+                    MapTab::Commands | MapTab::BoardTypes => p.editing = true,
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let save = if dirty {
                     ui.add(controls::primary(ui, "Save Profile"))
@@ -2177,44 +2333,30 @@ impl Viewer<'_> {
             });
         });
         ui.add_space(4.);
-        if p.map_space == Space::SysRegister {
-            ui.label("System registers are preset by the datastream library and cannot be edited.");
-            egui::ScrollArea::both()
-                .id_salt("system-map-reference")
-                .show(ui, |ui| {
-                    egui::Grid::new("system-map-reference-table")
-                        .striped(true)
-                        .show(ui, |ui| {
-                            for heading in ["Address", "Name", "Type", "Access"] {
-                                ui.strong(heading);
-                            }
-                            ui.end_row();
-                            for entry in self.profile.entries(Space::SysRegister) {
-                                ui.monospace(entry.address.to_string());
-                                ui.label(&entry.name);
-                                ui.monospace(entry.data_type.as_str());
-                                ui.weak("Read-only");
-                                ui.end_row();
-                            }
-                        });
-                });
+        if tab == MapTab::Entries(Space::SysRegister) {
+            super::map_table::show_system(ui, self.profile);
             return;
         }
         // Fields that differ from the saved Profile are outlined until saved.
         let saved = &*self.profile;
-        if p.editing {
+        if tab == MapTab::BoardTypes {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                let boards_changed = draft.board_types_map != saved.board_types_map;
-                let boards = ui.collapsing("Board type definitions", |ui| {
-                    let field = ui.add(
-                        egui::TextEdit::multiline(&mut draft.board_types_map)
-                            .code_editor()
-                            .desired_rows(8),
-                    );
-                    controls::mark_unsaved(ui, field, boards_changed);
-                });
-                controls::mark_unsaved(ui, boards.header_response, boards_changed);
-                ui.label("Profile commands");
+                ui.weak(
+                    "One board type on each line: BOARD_TYPE_NAME = ID, \"Display name\". \
+                     The display name is optional.",
+                );
+                let field = ui.add(
+                    egui::TextEdit::multiline(&mut draft.board_types_map)
+                        .code_editor()
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(16),
+                );
+                controls::mark_unsaved(ui, field, draft.board_types_map != saved.board_types_map);
+            });
+            return;
+        }
+        if tab == MapTab::Commands {
+            egui::ScrollArea::vertical().show(ui, |ui| {
                 let target = ImportTarget::CommandMap { pane: p.id.clone() };
                 if let Some(import) = self.session.take_import(&target) {
                     match import.and_then(|text| crate::map_files::parse_commands(&text)) {
@@ -2295,148 +2437,6 @@ impl Viewer<'_> {
                         critical: false,
                     });
                 }
-                ui.separator();
-                ui.label("Entry metadata");
-                let entries = draft.entries(p.map_space);
-                let (meta, saved_meta) = match p.map_space {
-                    Space::Register => (&mut draft.registers_metadata, &saved.registers_metadata),
-                    Space::Parameter => {
-                        (&mut draft.parameters_metadata, &saved.parameters_metadata)
-                    }
-                    Space::SysRegister => {
-                        ui.label("System metadata is defined by the protocol.");
-                        return;
-                    }
-                };
-                for e in entries
-                    .iter()
-                    .filter(|e| !e.name.contains('[') || e.name.ends_with("[0]"))
-                {
-                    let name = e.name.split('[').next().unwrap_or(&e.name).to_string();
-                    let before = saved_meta.get(&name).cloned().unwrap_or_default();
-                    let section_changed = meta.get(&name).cloned().unwrap_or_default() != before;
-                    let section = ui.collapsing(&name, |ui| {
-                        // Edit a copy: expanding a section must not create an
-                        // empty entry, which would mark the draft as changed.
-                        let mut edited = meta.get(&name).cloned().unwrap_or_default();
-                        let m = &mut edited;
-                        ui.label("Description");
-                        let description = ui.text_edit_multiline(&mut m.description);
-                        controls::mark_unsaved(
-                            ui,
-                            description,
-                            m.description != before.description,
-                        );
-                        ui.label("Unit");
-                        let unit = ui.text_edit_singleline(&mut m.unit);
-                        controls::mark_unsaved(ui, unit, m.unit != before.unit);
-                        egui::Grid::new("engineering")
-                            .num_columns(2)
-                            .show(ui, |ui| {
-                                for (label, hint, field, was) in [
-                                    (
-                                        "Scale",
-                                        "Engineering value = value × scale + offset",
-                                        &mut m.scale,
-                                        before.scale,
-                                    ),
-                                    (
-                                        "Offset",
-                                        "Added after scaling",
-                                        &mut m.offset,
-                                        before.offset,
-                                    ),
-                                    (
-                                        "Minimum",
-                                        "Writes below this engineering value are refused",
-                                        &mut m.min,
-                                        before.min,
-                                    ),
-                                    (
-                                        "Maximum",
-                                        "Writes above this engineering value are refused",
-                                        &mut m.max,
-                                        before.max,
-                                    ),
-                                ] {
-                                    ui.label(label).on_hover_text(hint);
-                                    let response = optional_number(ui, label, field);
-                                    controls::mark_unsaved(ui, response, *field != was);
-                                    ui.end_row();
-                                }
-                            });
-                        let mut remove = None;
-                        for (i, v) in m.value_list.iter_mut().enumerate() {
-                            let was = before.value_list.get(i);
-                            ui.horizontal(|ui| {
-                                let value = ui.text_edit_singleline(&mut v.value);
-                                controls::mark_unsaved(
-                                    ui,
-                                    value,
-                                    was.is_none_or(|w| w.value != v.value),
-                                );
-                                let label = ui.text_edit_singleline(&mut v.label);
-                                controls::mark_unsaved(
-                                    ui,
-                                    label,
-                                    was.is_none_or(|w| w.label != v.label),
-                                );
-                                if ui.small_button(super::icons::CLOSE).clicked() {
-                                    remove = Some(i);
-                                }
-                            });
-                        }
-                        if let Some(i) = remove {
-                            m.value_list.remove(i);
-                        }
-                        if ui.button("Add value label").clicked() {
-                            m.value_list.push(ValueLabel {
-                                value: "0".into(),
-                                label: "State".into(),
-                            });
-                        }
-                        // Bit names label Status Matrix cells.
-                        let mut remove = None;
-                        for (i, b) in m.bits.iter_mut().enumerate() {
-                            let was = before.bits.get(i);
-                            ui.horizontal(|ui| {
-                                let bit = ui.add(
-                                    egui::DragValue::new(&mut b.bit)
-                                        .range(0..=31)
-                                        .prefix("bit "),
-                                );
-                                controls::mark_unsaved(ui, bit, was.is_none_or(|w| w.bit != b.bit));
-                                let label = ui.text_edit_singleline(&mut b.label);
-                                controls::mark_unsaved(
-                                    ui,
-                                    label,
-                                    was.is_none_or(|w| w.label != b.label),
-                                );
-                                if ui.small_button(super::icons::CLOSE).clicked() {
-                                    remove = Some(i);
-                                }
-                            });
-                        }
-                        if let Some(i) = remove {
-                            m.bits.remove(i);
-                        }
-                        if ui.button("Add bit name").clicked() {
-                            let bit = (0..32)
-                                .find(|n| !m.bits.iter().any(|b| b.bit == *n))
-                                .unwrap_or(0);
-                            m.bits.push(BitLabel {
-                                bit,
-                                label: format!("BIT_{bit}"),
-                            });
-                        }
-                        if edited == Metadata::default() {
-                            meta.remove(&name);
-                        } else if meta.get(&name) != Some(&edited) {
-                            meta.insert(name.clone(), edited);
-                        }
-                    });
-                    controls::mark_unsaved(ui, section.header_response, section_changed);
-                }
             });
             return;
         }
@@ -2464,6 +2464,23 @@ impl Viewer<'_> {
         );
     }
 }
+/// A value in a key/value grid that fits the pane: text too long for the
+/// width ends in "…" and shows in full on hover.
+fn fit(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    ui.add(egui::Label::new(text).truncate())
+}
+
+/// The width of the status icon slot after a table value.
+const STATUS_SLOT: f32 = 18.;
+
+/// The Map Editor's tabs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum MapTab {
+    Entries(Space),
+    Commands,
+    BoardTypes,
+}
+
 /// Case-insensitive substring test; `needle` must already be lowercase.
 /// Avoids allocating a lowercase copy of every log line on every frame.
 fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
@@ -2477,34 +2494,6 @@ fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
     } else {
         haystack.to_lowercase().contains(needle)
     }
-}
-
-/// Upper bound on points drawn per trace; more cannot be told apart on screen.
-/// A number field that may be left empty (`None`).
-fn optional_number(ui: &mut egui::Ui, salt: &str, value: &mut Option<f64>) -> egui::Response {
-    let id = ui.id().with(salt);
-    let mut text = ui
-        .data(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| value.map(format_number).unwrap_or_default());
-    let response = ui.add(
-        egui::TextEdit::singleline(&mut text)
-            .hint_text("none")
-            .desired_width(120.),
-    );
-    if response.changed() {
-        let trimmed = text.trim();
-        if trimmed.is_empty() {
-            *value = None;
-        } else if let Ok(v) = trimmed.parse::<f64>() {
-            *value = v.is_finite().then_some(v);
-        }
-    }
-    if response.has_focus() {
-        ui.data_mut(|d| d.insert_temp(id, text));
-    } else {
-        ui.data_mut(|d| d.remove_temp::<String>(id));
-    }
-    response
 }
 
 /// The screen area of a plot whose image was requested with Export PNG.

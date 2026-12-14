@@ -244,8 +244,8 @@ pub fn dashboard(
             std::sync::Arc::new(changes.modified.clone()),
         )
     });
-    // Keep canvas geometry stable when the editing controls appear or disappear.
-    ui.allocate_space(egui::vec2(0., ui.spacing().interact_size.y));
+    // The canvas starts directly under the toolbar, in both modes, so
+    // turning editing on or off never moves a widget.
     let drag_key = ui.id().with((&dashboard_id, "dashboard-drag"));
     let previous = ui
         .ctx()
@@ -267,10 +267,15 @@ pub fn dashboard(
                 // Fit width: draw a horizontally stretched layout, then put
                 // the saved geometry back exactly, so nothing drifts.
                 let mut saved_geometry = vec![];
+                let mut reflowed = vec![];
                 if pane.fit_width && !pane.editing {
                     if let Some(factor) = fit_factor(&widgets, ui.available_width()) {
                         stretch(&mut widgets, factor, &mut saved_geometry);
                     }
+                } else if !pane.editing {
+                    // Too wide for the pane: widgets keep their size and
+                    // wrap to the next row, so the pane scrolls only down.
+                    reflow(&mut widgets, ui.available_width(), &mut reflowed);
                 }
                 render_grid(
                     ui,
@@ -284,6 +289,9 @@ pub fn dashboard(
                 );
                 if !saved_geometry.is_empty() {
                     unstretch(&mut widgets, &mut saved_geometry.into_iter());
+                }
+                for (w, position) in widgets.iter_mut().zip(reflowed) {
+                    w.position = position;
                 }
             });
         });
@@ -654,6 +662,39 @@ fn stretch(widgets: &mut [Widget], factor: f32, saved: &mut Vec<Geometry>) {
             };
             stretch(&mut w.children, inner, saved);
         }
+    }
+}
+/// Lays out top-level widgets that are wider together than `available`
+/// again, in reading order (top to bottom, then left to right): each keeps
+/// its size, and a widget that does not fit starts a new row. The saved
+/// positions go to `saved`, in widget order, to be put back after drawing.
+/// A layout that fits is left exactly as saved.
+pub(super) fn reflow(widgets: &mut [Widget], available: f32, saved: &mut Vec<Option<[f32; 2]>>) {
+    const GAP: f32 = 8.;
+    let content = widgets
+        .iter()
+        .filter_map(|w| w.position.map(|p| p[0] + w.width))
+        .fold(0_f32, f32::max);
+    if content <= available || widgets.iter().any(|w| w.position.is_none()) {
+        return;
+    }
+    saved.extend(widgets.iter().map(|w| w.position));
+    let mut order: Vec<usize> = (0..widgets.len()).collect();
+    order.sort_by(|&a, &b| {
+        let (pa, pb) = (widgets[a].position.unwrap(), widgets[b].position.unwrap());
+        pa[1].total_cmp(&pb[1]).then(pa[0].total_cmp(&pb[0]))
+    });
+    let (mut x, mut y, mut row) = (0_f32, 0_f32, 0_f32);
+    for i in order {
+        let w = &mut widgets[i];
+        if x > 0. && x + w.width > available {
+            x = 0.;
+            y += row + GAP;
+            row = 0.;
+        }
+        w.position = Some([x, y]);
+        x += w.width + GAP;
+        row = row.max(w.height);
     }
 }
 /// Restores the geometry [`stretch`] recorded.
@@ -2852,20 +2893,23 @@ fn render_widget(
     }
 }
 /// A dashboard button in one of the three styles. Action: accent text;
-/// Neutral: normal text; Danger: error text and outline, never a red fill.
+/// Neutral: normal text; Danger: a solid red fill with white bold text, so
+/// a stop control is found at once and never looks like a neutral button.
 fn styled(ui: &egui::Ui, label: &str, style: ButtonStyle, strong: bool) -> egui::Button<'static> {
     let colour = match style {
         ButtonStyle::Action => colors::role(ui, Role::Accent),
         ButtonStyle::Neutral => super::theme::of(ui).text,
-        ButtonStyle::Danger => colors::role(ui, Role::Error),
+        ButtonStyle::Danger => egui::Color32::WHITE,
     };
     let mut text = RichText::new(label.to_string()).color(colour);
-    if strong {
+    if strong || style == ButtonStyle::Danger {
         text = text.strong();
     }
     let button = egui::Button::new(text);
     if style == ButtonStyle::Danger {
-        button.stroke(egui::Stroke::new(1.5, colour))
+        button
+            .fill(colors::danger_fill(ui.visuals().dark_mode))
+            .stroke(egui::Stroke::new(1.5, colors::role(ui, Role::Error)))
     } else {
         button
     }

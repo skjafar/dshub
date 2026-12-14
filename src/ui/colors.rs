@@ -25,6 +25,15 @@ pub fn rgb(dark: bool, role: Role) -> Color32 {
     };
     Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
+/// The fill of a dangerous control (an emergency stop): dark enough that
+/// white text on it has at least 4.5:1 contrast in both themes.
+pub fn danger_fill(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(0xc6, 0x28, 0x28)
+    } else {
+        Color32::from_rgb(0xb9, 0x1c, 0x1c)
+    }
+}
 /// A role's shape, so status never rests on hue alone: a tick, a warning
 /// triangle, a cross or an "i". Idle and accent have no shape of their own.
 pub fn role_glyph(role: Role) -> Option<&'static str> {
@@ -103,6 +112,37 @@ pub fn reading(
         None => (Role::Idle, "Offline"),
     }
 }
+/// The status mark beside a value: an icon in its role colour and the
+/// problem in words for its tooltip. Healthy values have no mark, so colour
+/// appears only where something needs attention. A write outcome that is
+/// not yet confirmed comes before the reading's own state.
+pub fn value_status(
+    connected: bool,
+    data: Option<&RegisterData>,
+    interval: Option<u64>,
+    outcome: Option<&super::session::WriteOutcome>,
+) -> Option<(Role, &'static str, String)> {
+    use super::icons;
+    if let Some(o) = outcome {
+        let mark = match o.status {
+            OutcomeStatus::Sending => Some((Role::Info, icons::SENDING)),
+            OutcomeStatus::Unknown => Some((Role::Warn, icons::WARNING)),
+            OutcomeStatus::Refused => Some((Role::Error, icons::REFUSED)),
+            OutcomeStatus::Confirmed => None,
+        };
+        if let Some((role, icon)) = mark {
+            return Some((role, icon, o.label().to_string()));
+        }
+    }
+    let (role, label) = reading(connected, data, interval);
+    let icon = match role {
+        Role::Ok | Role::Accent | Role::Info => return None,
+        Role::Idle => icons::UNREAD,
+        Role::Warn => icons::STALE,
+        Role::Error => icons::REFUSED,
+    };
+    Some((role, icon, label.to_string()))
+}
 /// A write outcome as a dot and short label, for table cells.
 pub fn outcome_inline(ui: &mut egui::Ui, value: &super::session::WriteOutcome) {
     let (state, label) = match value.status {
@@ -160,6 +200,56 @@ mod tests {
             }
         }
         assert_eq!(themed(false, [1, 2, 3]), Color32::from_rgb(1, 2, 3));
+        // White text on a stop control stays readable in both themes.
+        for dark in [true, false] {
+            assert!(contrast::ratio(Color32::WHITE, danger_fill(dark)) >= 4.5);
+        }
+    }
+
+    #[test]
+    fn only_values_that_need_attention_get_a_status_icon() {
+        use crate::ui::session::{OutcomeStatus, WriteOutcome};
+        let mut data = RegisterData {
+            address: 0,
+            name: "status".into(),
+            value: 0,
+            valid: true,
+            timestamp: crate::communicator::now_ms(),
+        };
+        // Healthy, and a confirmed write: no mark.
+        assert!(value_status(true, Some(&data), Some(250), None).is_none());
+        let outcome = |status| WriteOutcome {
+            sent_at: 0.,
+            status,
+            acked_at: None,
+        };
+        let done = outcome(OutcomeStatus::Confirmed);
+        assert!(value_status(true, Some(&data), Some(250), Some(&done)).is_none());
+        // A write outcome comes before the reading.
+        for (status, role) in [
+            (OutcomeStatus::Sending, Role::Info),
+            (OutcomeStatus::Unknown, Role::Warn),
+            (OutcomeStatus::Refused, Role::Error),
+        ] {
+            let o = outcome(status);
+            assert_eq!(
+                value_status(true, Some(&data), None, Some(&o)).unwrap().0,
+                role
+            );
+        }
+        // Unread, stale and refused reads are marked, with words for hover.
+        let (role, _, words) = value_status(true, None, None, None).unwrap();
+        assert_eq!((role, words.as_str()), (Role::Idle, "Unread"));
+        data.timestamp -= 10_000.;
+        assert_eq!(
+            value_status(true, Some(&data), Some(250), None).unwrap().0,
+            Role::Warn
+        );
+        data.valid = false;
+        assert_eq!(
+            value_status(true, Some(&data), None, None).unwrap().0,
+            Role::Error
+        );
     }
 
     #[test]

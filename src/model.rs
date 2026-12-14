@@ -96,7 +96,7 @@ impl Role {
 }
 text_enum!(
     /// How a dashboard Button looks: an ordinary action, a quiet neutral
-    /// control, or a dangerous one (red text and outline, never a red fill).
+    /// control, or a dangerous one (a solid red fill with white text).
     ButtonStyle, fallback Action, {
         Action => "action",
         Neutral => "neutral",
@@ -1580,7 +1580,9 @@ impl Default for Preferences {
             log_settings: Default::default(),
             recent: vec![],
             scale: 1.,
-            group_digits: true,
+            // Off by default: tables, dashboards and copied values all
+            // show one number format.
+            group_digits: false,
             stats_decimals: 6,
         }
     }

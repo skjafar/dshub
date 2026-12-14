@@ -2,5 +2,9 @@
 //! size, weight and baseline instead of mixing glyphs from fallback fonts.
 //! Jog arrows come from `Direction::arrow`.
 pub use egui_phosphor::regular::{
-    CHECK, DOTS_SIX_VERTICAL as DRAG, GEAR, INFO, QUESTION, WARNING, X as CLOSE,
+    ARROW_DOWN as MOVE_DOWN, ARROW_UP as MOVE_UP, CARET_DOWN as COLLAPSE, CARET_RIGHT as EXPAND,
+    CHECK, CIRCLE_DASHED as UNREAD, CIRCLE_NOTCH as SENDING, CLOCK as STALE,
+    DOTS_SIX_VERTICAL as DRAG, GEAR, INFO, LOCK_SIMPLE as LOCKED, LOCK_SIMPLE_OPEN as UNLOCKED,
+    MAGNIFYING_GLASS as SEARCH, QUESTION, TRASH as REMOVE, WARNING, X as CLOSE,
+    X_CIRCLE as REFUSED,
 };

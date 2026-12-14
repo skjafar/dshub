@@ -796,7 +796,13 @@ impl Desktop {
         self.saved.dock.push_to_focused_leaf(Pane::new(kind));
     }
     /// Ctrl+K opens the command palette; `/` focuses the first search field.
+    /// Ctrl+scroll and a touchpad pinch zoom the whole interface.
     fn keyboard(&mut self, ctx: &egui::Context) {
+        let zoom = ctx.input(|i| i.zoom_delta());
+        if (zoom - 1.).abs() > f32::EPSILON {
+            // Saved as the interface scale: `ui` reads a zoom made here back.
+            ctx.set_zoom_factor((ctx.zoom_factor() * zoom).clamp(0.5, 3.));
+        }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
             self.palette_open = !self.palette_open;
             self.palette_query.clear();
@@ -870,6 +876,14 @@ impl Desktop {
                     self.layout_menu(ui, &ctx);
                     ui.separator();
                     self.device_controls(ui);
+                    if self.session.connected() {
+                        ui.separator();
+                        controls::control_segment(ui, self.session.controlled());
+                        if controls::outcome_counts(ui, &self.session) {
+                            let ctx = ui.ctx().clone();
+                            self.open_pane(PaneKind::Log, &ctx);
+                        }
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .button(icons::QUESTION)
@@ -884,6 +898,19 @@ impl Desktop {
                             .clicked()
                         {
                             self.settings_open = true;
+                        }
+                        let shortcut = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(
+                            egui::Modifiers::COMMAND,
+                            egui::Key::K,
+                        ));
+                        if ui
+                            .button(format!("{}  {shortcut}", icons::SEARCH))
+                            .on_hover_text("Find panes, registers, parameters and commands")
+                            .clicked()
+                        {
+                            self.palette_open = true;
+                            self.palette_query.clear();
+                            self.palette_selected = 0;
                         }
                         ui.separator();
                         self.profile_controls(ui);
@@ -2341,6 +2368,19 @@ impl eframe::App for Desktop {
                 if ctx.input(|i| i.viewport().close_requested()) {
                     closed.push(wi);
                 }
+                // A torn-off window has no top bar of its own, so it shows
+                // the shared device state in a strip of its own.
+                egui::Panel::top(egui::Id::new(("window-state", &window.id)))
+                    .frame(
+                        egui::Frame::new()
+                            .fill(theme::of(viewport_ui).surface)
+                            .inner_margin(egui::Margin::symmetric(10, 4)),
+                    )
+                    .show(viewport_ui, |ui| {
+                        if device_strip(ui, &self.session) {
+                            added.push(PaneRequest::Open(Box::new(Pane::new(PaneKind::Log))));
+                        }
+                    });
                 egui::CentralPanel::default().show(viewport_ui, |ui| {
                     let mut viewer = panes::Viewer {
                         session: &mut self.session,
@@ -2524,3 +2564,20 @@ fn draw_dock(
 
 #[cfg(test)]
 mod tests;
+
+/// The device state strip of a torn-off window: the device, Control and
+/// the write outcomes that need attention, from the one shared session.
+/// Returns true when an outcome count was clicked.
+fn device_strip(ui: &mut egui::Ui, session: &session::Session) -> bool {
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        ui.label(controls::device_chip(ui, session))
+            .on_hover_text("The connection is shared with the main window");
+        if session.connected() {
+            ui.separator();
+            controls::control_segment(ui, session.controlled());
+            clicked = controls::outcome_counts(ui, session);
+        }
+    });
+    clicked
+}

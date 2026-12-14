@@ -112,6 +112,35 @@ impl Harness {
     }
 }
 #[test]
+fn a_right_click_on_a_row_offers_its_actions() {
+    let mut h = Harness::new(PaneKind::Registers);
+    connect(&mut h, true);
+    let name = h.profile.entries(Space::Register)[0].name.clone();
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Copy name"), 0, "no menu before the click");
+    let position = out
+        .shapes
+        .iter()
+        .find_map(|shape| match &shape.shape {
+            egui::Shape::Text(t) if t.galley.text() == name => Some(t.pos + t.galley.size() / 2.),
+            _ => None,
+        })
+        .expect("the first row is drawn");
+    let press = |pressed| egui::Event::PointerButton {
+        pos: position,
+        button: egui::PointerButton::Secondary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    h.frame(vec![egui::Event::PointerMoved(position), press(true)]);
+    h.frame(vec![press(false)]);
+    let out = h.frame(vec![]);
+    for action in ["Copy name", "Copy value", "Plot", "Read"] {
+        assert!(count_all(&out, action) >= 1, "{action} in the row menu");
+    }
+}
+#[test]
 fn map_editor_add_and_save_updates_profile() {
     let mut h = Harness::new(PaneKind::MapEditor);
     let initial = h.profile.entries(Space::Register).len();
@@ -387,10 +416,8 @@ fn connection_endpoints_prefer_explicit_then_reported_ports() {
     assert!(h.session.endpoint("", false).is_err());
 }
 #[test]
-fn opening_metadata_without_editing_leaves_the_draft_unchanged() {
+fn opening_details_without_editing_leaves_the_draft_unchanged() {
     let mut h = Harness::new(PaneKind::MapEditor);
-    h.frame(vec![]);
-    h.click("Commands / Metadata");
     let name = h.profile.entries(Space::Register)[0]
         .name
         .split('[')
@@ -400,9 +427,105 @@ fn opening_metadata_without_editing_leaves_the_draft_unchanged() {
     h.profile.registers_metadata.remove(&name);
     h.pane.draft = None;
     h.frame(vec![]);
-    h.click(&name);
+    h.click_nth(super::icons::EXPAND, 0);
     h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(
+        count_all(&out, "ENGINEERING"),
+        1,
+        "the details panel is open"
+    );
     assert!(!h.pane.draft.as_ref().unwrap().maps_differ(&h.profile));
+}
+#[test]
+fn the_details_panel_stays_open_while_its_fields_are_used() {
+    let mut h = Harness::new(PaneKind::MapEditor);
+    let name = h.profile.entries(Space::Register)[0].name.clone();
+    h.profile.registers_metadata.remove(&name);
+    h.frame(vec![]);
+    h.click_nth(super::icons::EXPAND, 0);
+    // Click into a field of the panel, as a user does before typing.
+    h.click("Add value label");
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(
+        count_all(&out, "ENGINEERING"),
+        1,
+        "still open after a click inside"
+    );
+    let draft = h.pane.draft.as_ref().unwrap();
+    assert_eq!(draft.registers_metadata[&name].value_list.len(), 1);
+    assert!(
+        draft.maps_differ(&h.profile),
+        "the new label is an unsaved change"
+    );
+}
+#[test]
+fn row_buttons_move_and_remove_entries_within_their_access_group() {
+    let mut h = Harness::new(PaneKind::MapEditor);
+    h.frame(vec![]);
+    let names = |h: &Harness| -> Vec<String> {
+        parse_map(
+            h.pane.draft.as_ref().unwrap().map(Space::Register),
+            Space::Register,
+        )
+        .unwrap()
+        .into_iter()
+        .map(|e| e.name)
+        .collect()
+    };
+    let before = names(&h);
+    // The first row has no Move up, so the first arrow drawn is its Move down.
+    h.click_nth(super::icons::MOVE_DOWN, 0);
+    let after = names(&h);
+    assert_eq!((&after[0], &after[1]), (&before[1], &before[0]));
+    h.click_nth(super::icons::REMOVE, 0);
+    assert_eq!(names(&h).len(), before.len() - 1);
+    assert!(!names(&h).contains(&before[1]));
+}
+#[test]
+fn commands_and_board_types_have_their_own_tabs() {
+    let mut h = Harness::new(PaneKind::MapEditor);
+    h.frame(vec![]);
+    h.click("Commands");
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Add command"), 1);
+    assert_eq!(count_all(&out, "Add entry"), 0, "no map table on this tab");
+    h.click("Board types");
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Add command"), 0);
+    h.click("System Registers");
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "DS_PACKET_COUNT"), 1);
+    h.click_nth(super::icons::EXPAND, 0);
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(
+        count_all(&out, "Data frames received with a valid CRC."),
+        1,
+        "a system register explains itself"
+    );
+}
+#[test]
+fn scrolling_on_a_following_plot_narrows_its_time_window() {
+    let (mut h, _, _) = stats_harness();
+    h.pane.plot_span = 60.;
+    let over = egui::pos2(700., 500.);
+    h.frame(vec![egui::Event::PointerMoved(over)]);
+    h.frame(vec![egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        delta: egui::vec2(0., 3.),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+    for _ in 0..30 {
+        h.frame(vec![]);
+    }
+    assert!(h.pane.plot_span < 60., "zoomed in: {}", h.pane.plot_span);
+    assert!(h.pane.auto, "still following live");
 }
 #[test]
 fn changing_connections_cancels_old_write_confirmations() {
@@ -1887,6 +2010,7 @@ fn linked_plots_share_time_settings_and_crosshair() {
     );
 
     // Cursors placed in one linked Plot appear in the other.
+    click(&mut h, &mut panes, 0, "View");
     click(&mut h, &mut panes, 0, "Cursors");
     pass(&mut h, &mut panes, vec![]);
     assert!(panes[0].cursors.is_some());
@@ -1965,6 +2089,7 @@ fn sigma_on_a_trace_puts_it_in_the_stats_table() {
     let out = h.frame(vec![]);
     assert_eq!(count_text(&out, "Peak-to-peak"), 0, "off by default");
     assert_eq!(count_all(&out, "Σ"), 0, "no Σ without Stats");
+    h.click("View");
     h.click("Stats");
     h.frame(vec![]);
     let out = h.frame(vec![]);
@@ -2017,6 +2142,7 @@ fn count_all(out: &egui::FullOutput, text: &str) -> usize {
 fn cursors_switch_stats_to_their_span_and_drag() {
     let (mut h, _, now) = stats_harness();
     h.pane.plot_stats = true;
+    h.click("View · 1 on");
     h.click("Cursors");
     let [a, b] = h.pane.cursors.expect("cursors placed in view");
     assert!(a < b);
@@ -2220,7 +2346,6 @@ fn averaged_traces_draw_and_list_what_is_shown() {
         1,
         "the trace row shows the window"
     );
-    assert_eq!(count_all(&out, "Show raw"), 1);
     // Trace 0 is 0..49: the average's current value is (46+47+48+49)/4.
     // The first full window is 0..=3, so the average starts at 1.5 and its
     // peak-to-peak is 46.
@@ -2251,6 +2376,11 @@ fn averaged_traces_draw_and_list_what_is_shown() {
         "raw current, max and peak-to-peak, and trace 2 peak-to-peak"
     );
     assert_eq!(count_text(&out, "47.500000"), 2, "average still listed");
+    // An averaged trace adds Show raw to the View menu.
+    h.click("View · 2 on");
+    h.frame(vec![]);
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Show raw"), 1);
 }
 
 #[test]
@@ -2638,4 +2768,40 @@ fn short_lines_past_the_fourth_trace_stay_dashed() {
         })
         .count();
     assert!(dashes > 60, "the fifth trace is dashed: {dashes} dashes");
+}
+
+#[test]
+fn a_dashboard_too_wide_for_its_pane_wraps_and_is_restored() {
+    let widget = |x: f32, y: f32, width: f32| {
+        let mut w = Widget::new(WidgetKind::ValueRead);
+        w.position = Some([x, y]);
+        w.width = width;
+        w.height = 100.;
+        w
+    };
+    // Two rows: 600 + 300 wide, then three of 300.
+    let mut widgets = vec![
+        widget(0., 0., 600.),
+        widget(608., 0., 300.),
+        widget(0., 108., 300.),
+        widget(308., 108., 300.),
+        widget(616., 108., 300.),
+    ];
+    let saved: Vec<_> = widgets.iter().map(|w| w.position).collect();
+    let mut kept = vec![];
+    // Wide enough: nothing moves.
+    widgets::reflow(&mut widgets, 1000., &mut kept);
+    assert!(kept.is_empty());
+    // 650 wide: each widget keeps its size and wraps in reading order.
+    widgets::reflow(&mut widgets, 650., &mut kept);
+    let placed: Vec<_> = widgets.iter().map(|w| w.position.unwrap()).collect();
+    assert_eq!(placed[0], [0., 0.]);
+    assert_eq!(placed[1], [0., 108.], "too wide beside the first: next row");
+    assert_eq!(placed[2], [308., 108.]);
+    assert_eq!(placed[3], [0., 216.]);
+    assert_eq!(placed[4], [308., 216.]);
+    assert!(widgets
+        .iter()
+        .all(|w| w.position.unwrap()[0] + w.width <= 650.));
+    assert_eq!(kept, saved, "the saved layout is kept to put back");
 }
