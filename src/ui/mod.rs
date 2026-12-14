@@ -1899,6 +1899,11 @@ fn guide(ui: &mut egui::Ui) {
             ("/", "Focus the search field"),
             ("Ctrl+S", "Save the dashboard or map changes in view"),
             ("Ctrl +, Ctrl −", "Make the interface larger or smaller"),
+            ("Ctrl+scroll", "Make the interface larger or smaller"),
+            (
+                "Scroll, Shift+scroll",
+                "In a Plot: zoom the time axis, zoom the value axis",
+            ),
             (
                 "Enter, Esc",
                 "In a Write field: Enter sends and keeps the field ready for the next value; Esc discards. Unsent values stay outlined",

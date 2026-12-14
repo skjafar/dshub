@@ -1,3 +1,14 @@
+## [0.3.6] - 2026-12-14 - A clearer interface
+
+- The top bar shows if this session has Control, as a lock segment. It also shows the number of writes that are pending, that have no acknowledgement, or that the device refused. A Ctrl+K button opens the command palette. A separate window shows the device state in a strip at its top.
+- Data panes show a status icon beside a value that has a problem. Hover the icon to see the problem. Healthy values have no colour. The Status column is removed. Command outcomes show beside Send.
+- In a narrow data pane, a More menu holds the toolbar actions. Right-click a row for Read, Plot, Copy name and Copy value.
+- In a Plot, scroll zooms the time axis and Shift+scroll zooms the value axis. View and Export menus hold the Plot settings and exports. The Plot has fewer grid lines.
+- The Map Editor has the tabs Registers, Parameters, System Registers, Commands and Board types. Each row has an inline details panel and buttons to move it up, move it down or remove it. Alt+Up and Alt+Down move the row that has focus. Bit names show in an aligned table.
+- In the built-in CNC dashboard, EMERGENCY STOP has a red fill, and Reset E-stop is farther from it. In a narrow pane, dashboard widgets go to the next row.
+- Ctrl+scroll and a touchpad pinch zoom the full interface.
+- Digit grouping in dashboard numbers is off by default. Saved settings keep their value.
+
 ## [0.3.5] - 2026-12-06 - Plot windows, sampling and speed
 
 - A zoomed or moved Plot draws quickly. Before, a zoomed view drew each trace along all of its length, and a dashed trace made one shape for each dash. On noisy data, one frame took minutes. Now a Plot draws only the visible time, with a margin. A dashed trace that is very long on the screen is drawn as a solid line.
