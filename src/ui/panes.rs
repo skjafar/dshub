@@ -26,7 +26,7 @@ impl TabViewer for Viewer<'_> {
         p.kind.title().into()
     }
     fn id(&mut self, p: &mut Pane) -> egui::Id {
-        egui::Id::new(&p.id)
+        egui::Id::unique(&p.id)
     }
     fn ui(&mut self, ui: &mut egui::Ui, p: &mut Pane) {
         ui.push_id(p.id.clone(), |ui| self.content(ui, p));
@@ -558,7 +558,7 @@ impl Viewer<'_> {
                             write_field::show(
                                 ui,
                                 self.session,
-                                egui::Id::new(("pane-write", &p.id, s, e.address)),
+                                egui::Id::unique(("pane-write", &p.id, s, e.address)),
                                 write_field::Target {
                                     space: s,
                                     entry: e,
@@ -640,7 +640,7 @@ impl Viewer<'_> {
         ui.style_mut().interaction.selectable_labels = selectable_labels;
         // A new connection reads the rows in view once, so the table is not
         // a column of "Unread" until Live or Read all is found.
-        let epoch_id = ui.id().with((&p.id, "read-epoch"));
+        let epoch_id = ui.scope_id().with((&p.id, "read-epoch"));
         let seen = ui.ctx().data(|d| d.get_temp::<u64>(epoch_id));
         if connected && seen != Some(self.session.connection_epoch) {
             ui.ctx()
@@ -1098,7 +1098,7 @@ impl Viewer<'_> {
                 write_field::show(
                     ui,
                     self.session,
-                    egui::Id::new(("inspector-write", &p.id, s, e.address)),
+                    egui::Id::unique(("inspector-write", &p.id, s, e.address)),
                     write_field::Target {
                         space: s,
                         entry: e,
@@ -1118,7 +1118,7 @@ impl Viewer<'_> {
     }
     fn logs(&mut self, ui: &mut egui::Ui, p: &mut Pane) {
         let palette = theme::of(ui);
-        let frozen_id = egui::Id::new((&p.id, "log-frozen"));
+        let frozen_id = egui::Id::unique((&p.id, "log-frozen"));
         let frozen = ui.data(|d| d.get_temp::<Arc<VecDeque<LogEntry>>>(frozen_id));
         ui.horizontal(|ui| {
             let field = ui.add(
@@ -1231,7 +1231,7 @@ impl Viewer<'_> {
             return;
         }
         // A selected packet opens the inspector: bytes and decoded fields.
-        let selected_id = egui::Id::new((&p.id, "log-selected"));
+        let selected_id = egui::Id::unique((&p.id, "log-selected"));
         let selected = ui.data(|d| d.get_temp::<(f64, String)>(selected_id));
         if let Some(packet) = selected.as_ref().and_then(|(time, message)| {
             rows.iter()
@@ -1325,7 +1325,7 @@ impl Viewer<'_> {
             }
         }
         let before = (p.plot_linked, p.auto, p.frozen, p.plot_span, p.cursors);
-        let range_id = egui::Id::new((&p.id, "visible-range"));
+        let range_id = egui::Id::unique((&p.id, "visible-range"));
         // Wraps in a narrow pane instead of running past its edge.
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut p.plot_linked, "Link time").on_hover_text(
@@ -1422,7 +1422,7 @@ impl Viewer<'_> {
                 }
             }
             // Any other window, typed: "45 min", "2 h", "1 h 30 min", "90 s".
-            let custom = egui::Id::new((&p.id, "custom-window"));
+            let custom = egui::Id::unique((&p.id, "custom-window"));
             let mut text = ui
                 .data(|d| d.get_temp::<String>(custom))
                 .unwrap_or_default();
@@ -1540,7 +1540,7 @@ impl Viewer<'_> {
                     .clicked()
                 {
                     ui.ctx()
-                        .data_mut(|d| d.insert_temp(egui::Id::new((&p.id, "png")), true));
+                        .data_mut(|d| d.insert_temp(egui::Id::unique((&p.id, "png")), true));
                     ui.close();
                 }
                 if ui.button("Export CSV").clicked() {
@@ -1872,8 +1872,8 @@ impl Viewer<'_> {
             0.
         };
         let names: Vec<String> = traces.iter().map(|(name, _)| name.clone()).collect();
-        let drag_id = egui::Id::new((&p.id, "cursor-drag"));
-        let near_id = egui::Id::new((&p.id, "cursor-near"));
+        let drag_id = egui::Id::unique((&p.id, "cursor-drag"));
+        let near_id = egui::Id::unique((&p.id, "cursor-near"));
         let dragging = ui.ctx().data(|d| d.get_temp::<usize>(drag_id));
         let near = ui
             .ctx()
@@ -1909,7 +1909,7 @@ impl Viewer<'_> {
             .allow_scroll(false)
             .allow_drag(dragging.is_none() && !near);
         if link.is_some() {
-            plot = plot.link_axis(egui::Id::new("linked-plot-time-axis"), [true, false]);
+            plot = plot.link_axis(egui::Id::unique("linked-plot-time-axis"), [true, false]);
         }
         // The pointer's time in another linked Plot, shown here as well.
         let elsewhere = link
@@ -2128,7 +2128,7 @@ impl Viewer<'_> {
             egui::Tooltip::always_open(
                 ui.ctx().clone(),
                 ui.layer_id(),
-                egui::Id::new((&p.id, "crosshair")),
+                egui::Id::unique((&p.id, "crosshair")),
                 if own.is_some() {
                     egui::PopupAnchor::Pointer
                 } else {
@@ -2164,12 +2164,23 @@ impl Viewer<'_> {
                     });
             });
         }
-        let png = egui::Id::new((&p.id, "png"));
+        let png = egui::Id::unique((&p.id, "png"));
         if ui.ctx().data_mut(|d| d.remove_temp::<bool>(png)).is_some() {
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
-                    PlotShot(response.response.rect),
-                )));
+            // The image arrives in a callback after the frame is drawn; it
+            // waits in temporary memory until `save_plot_shots` saves it.
+            let ctx = ui.ctx().clone();
+            let rect = response.response.rect;
+            let scale = ui.ctx().pixels_per_point();
+            ui.ctx().request_screenshot(move |image| {
+                ctx.data_mut(|d| {
+                    let mut shots = d
+                        .get_temp::<Vec<PlotShot>>(egui::Id::unique(PLOT_SHOTS))
+                        .unwrap_or_default();
+                    shots.push(PlotShot { rect, scale, image });
+                    d.insert_temp(egui::Id::unique(PLOT_SHOTS), shots);
+                });
+                ctx.request_repaint();
+            });
         }
         // The span the numbers cover: between the cursors, or what is visible.
         if let Some([a, b]) = p.cursors {
@@ -2261,7 +2272,7 @@ impl Viewer<'_> {
         let dirty = draft.maps_differ(self.profile);
         // The open tab lives in temporary memory; the Pane's saved fields
         // give the first tab after a restart.
-        let tab_id = ui.id().with((&p.id, "map-tab"));
+        let tab_id = ui.scope_id().with((&p.id, "map-tab"));
         let mut tab = ui
             .data(|d| d.get_temp::<MapTab>(tab_id))
             .unwrap_or(if p.editing {
@@ -2496,31 +2507,26 @@ fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
     }
 }
 
-/// The screen area of a plot whose image was requested with Export PNG.
-#[derive(Clone, Copy)]
-struct PlotShot(egui::Rect);
+/// Where plot images wait between their screenshot and being saved.
+const PLOT_SHOTS: &str = "plot-shots";
 
-/// Saves the plot images requested in this viewport once its screenshot
-/// arrives. Call once per frame in every viewport.
+/// A screenshot taken for Export PNG, and the plot's area in it.
+#[derive(Clone)]
+struct PlotShot {
+    rect: egui::Rect,
+    scale: f32,
+    image: std::sync::Arc<egui::ColorImage>,
+}
+
+/// Saves the plot images requested with Export PNG once their screenshots
+/// have arrived. Call once per frame in every viewport.
 pub fn save_plot_shots(ctx: &egui::Context, session: &Session) {
-    let shots: Vec<_> = ctx.input(|i| {
-        i.events
-            .iter()
-            .filter_map(|e| match e {
-                egui::Event::Screenshot {
-                    image, user_data, ..
-                } => user_data
-                    .data
-                    .as_ref()
-                    .and_then(|d| d.downcast_ref::<PlotShot>())
-                    .map(|shot| (shot.0, image.clone(), i.pixels_per_point)),
-                _ => None,
-            })
-            .collect()
-    });
-    for (rect, image, scale) in shots {
+    let shots = ctx
+        .data_mut(|d| d.remove_temp::<Vec<PlotShot>>(egui::Id::unique(PLOT_SHOTS)))
+        .unwrap_or_default();
+    for PlotShot { rect, scale, image } in shots {
         let region = image.region(&rect, Some(scale));
-        let bytes: Vec<u8> = region.pixels.iter().flat_map(|p| p.to_array()).collect();
+        let bytes: Vec<u8> = region.pixels().iter().flat_map(|p| p.to_array()).collect();
         let mut png = vec![];
         let encoded = image::codecs::png::PngEncoder::new(&mut png);
         if image::ImageEncoder::write_image(
@@ -2677,7 +2683,7 @@ enum RowAction {
 
 /// Focuses `field` if `/` was pressed this frame and no other field took it.
 fn take_search_focus(field: &egui::Response) {
-    let key = egui::Id::new(super::FOCUS_SEARCH);
+    let key = egui::Id::unique(super::FOCUS_SEARCH);
     if field.ctx.data_mut(|d| d.remove_temp::<bool>(key)).is_some() {
         field.request_focus();
     }
@@ -2888,11 +2894,11 @@ impl PlotLink {
     const ID: &str = "linked-plot-time";
     /// The group's settings, unless no linked Plot was drawn lately.
     fn load(ctx: &egui::Context, pass: u64) -> Option<Self> {
-        ctx.data(|d| d.get_temp::<Self>(egui::Id::new(Self::ID)))
+        ctx.data(|d| d.get_temp::<Self>(egui::Id::unique(Self::ID)))
             .filter(|l| pass.saturating_sub(l.pass) <= 2)
     }
     fn store(&self, ctx: &egui::Context) {
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new(Self::ID), self.clone()));
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique(Self::ID), self.clone()));
     }
     fn apply(&self, p: &mut Pane) {
         p.auto = self.auto;
@@ -3148,7 +3154,7 @@ fn stats_table(ui: &mut egui::Ui, id: &str, rows: &[StatRow], decimals: usize) {
         .unwrap_or(2);
     // Add a decimal back only with a digit to spare, so a value hovering at
     // a column's edge does not make the decimals flicker.
-    let memory = egui::Id::new((id, "stats-decimals"));
+    let memory = egui::Id::unique((id, "stats-decimals"));
     if let Some(last) = ui.ctx().data(|d| d.get_temp::<usize>(memory)) {
         let digit = table_fit::widest(ui, egui::TextStyle::Monospace, ["0"]);
         if (2..shown).contains(&last) && !fits(&stats_cells(rows, shown), digit) {

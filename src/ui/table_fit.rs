@@ -45,7 +45,7 @@ fn divider_double_clicked(ui: &egui::Ui, id_salt: impl egui::AsIdSalt, index: us
 
 /// The id egui_extras gives the resize handle after column `index`.
 fn divider_id(ui: &egui::Ui, id_salt: impl egui::AsIdSalt, index: usize) -> egui::Id {
-    ui.id()
+    ui.scope_id()
         .with(egui::IdSalt::new(id_salt))
         .with("resize_column")
         .with(index)

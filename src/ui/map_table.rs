@@ -125,7 +125,7 @@ pub fn show(
             );
         }
     });
-    let expanded_id = egui::Id::new(("map-expanded", pane, space));
+    let expanded_id = egui::Id::unique(("map-expanded", pane, space));
     let mut expanded: std::collections::HashSet<String> =
         ui.data(|d| d.get_temp(expanded_id)).unwrap_or_default();
     ui.horizontal(|ui| {
@@ -161,7 +161,7 @@ pub fn show(
                 }
             });
             let mut previous_writable = None;
-            let list_id = ui.id();
+            let list_id = ui.scope_id();
             for (index, row) in rows.iter_mut().enumerate() {
                 let before = saved_rows.get(&row.name);
                 let differs = |f: &dyn Fn(&Row) -> bool| before.is_none_or(|(_, r)| f(r));
@@ -602,7 +602,7 @@ fn named_twice(bits: &[BitLabel], bit: u8) -> bool {
 /// order. The order is kept while a field is in use, so a row never moves
 /// under the pointer or the caret.
 fn bit_names(ui: &mut egui::Ui, m: &mut Metadata, before: &Metadata) {
-    let order_id = ui.id().with("bit-order");
+    let order_id = ui.scope_id().with("bit-order");
     let busy = ui.ctx().dragged_id().is_some() || ui.memory(|mem| mem.focused().is_some());
     let order = ui
         .data(|d| d.get_temp::<Vec<usize>>(order_id))
@@ -688,7 +688,7 @@ pub(super) fn optional_number(
     salt: &str,
     value: &mut Option<f64>,
 ) -> egui::Response {
-    let id = ui.id().with(salt);
+    let id = ui.scope_id().with(salt);
     let mut text = ui
         .data(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| value.map(format_number).unwrap_or_default());
@@ -728,7 +728,7 @@ fn system_purpose(name: &str) -> &'static str {
 /// expands to show what the register holds.
 pub fn show_system(ui: &mut egui::Ui, profile: &Profile) {
     ui.weak("System registers are preset by the datastream library and cannot be edited.");
-    let expanded_id = egui::Id::new("map-system-expanded");
+    let expanded_id = egui::Id::unique("map-system-expanded");
     let mut expanded: std::collections::HashSet<String> =
         ui.data(|d| d.get_temp(expanded_id)).unwrap_or_default();
     let palette = super::theme::of(ui);

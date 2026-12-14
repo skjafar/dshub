@@ -101,7 +101,7 @@ pub fn dashboard(
             if pane.editing {
                 let dashboard = &saved.id;
                 let (can_undo, can_redo) = canvas_edit::available(ui.ctx(), dashboard);
-                let request = egui::Id::new(("layout-step", dashboard));
+                let request = egui::Id::unique(("layout-step", dashboard));
                 if ui
                     .add_enabled(can_redo, egui::Button::new("Redo"))
                     .on_hover_text("Ctrl+Shift+Z")
@@ -240,13 +240,13 @@ pub fn dashboard(
     };
     ui.ctx().data_mut(|d| {
         d.insert_temp(
-            egui::Id::new(UNSAVED_WIDGETS),
+            egui::Id::unique(UNSAVED_WIDGETS),
             std::sync::Arc::new(changes.modified.clone()),
         )
     });
     // The canvas starts directly under the toolbar, in both modes, so
     // turning editing on or off never moves a widget.
-    let drag_key = ui.id().with((&dashboard_id, "dashboard-drag"));
+    let drag_key = ui.scope_id().with((&dashboard_id, "dashboard-drag"));
     let previous = ui
         .ctx()
         .data_mut(|data| data.get_temp::<canvas_layout::Drag>(drag_key));
@@ -314,7 +314,9 @@ pub fn dashboard(
     }
     let frame = ui
         .ctx()
-        .data_mut(|data| data.get_temp::<canvas_layout::Frame>(egui::Id::new(canvas_layout::FRAME)))
+        .data_mut(|data| {
+            data.get_temp::<canvas_layout::Frame>(egui::Id::unique(canvas_layout::FRAME))
+        })
         .unwrap_or_default();
     if let Some((id, parent, before)) = &frame.resize {
         if frame.resize_released {
@@ -406,7 +408,7 @@ pub fn dashboard(
         );
     }
     ui.ctx().data_mut(|d| {
-        d.remove::<std::sync::Arc<std::collections::HashSet<String>>>(egui::Id::new(
+        d.remove::<std::sync::Arc<std::collections::HashSet<String>>>(egui::Id::unique(
             UNSAVED_WIDGETS,
         ))
     });
@@ -488,7 +490,7 @@ fn edit_keys(
     widgets: &mut Vec<Widget>,
 ) -> bool {
     let ctx = ui.ctx().clone();
-    let request = egui::Id::new(("layout-step", dashboard));
+    let request = egui::Id::unique(("layout-step", dashboard));
     if let Some(redo) = ctx.data_mut(|d| d.remove_temp::<bool>(request)) {
         return canvas_edit::step(&ctx, dashboard, widgets, redo);
     }
@@ -765,12 +767,12 @@ fn render_grid(
     let unsaved_ids = ui
         .ctx()
         .data(|d| {
-            d.get_temp::<std::sync::Arc<std::collections::HashSet<String>>>(egui::Id::new(
+            d.get_temp::<std::sync::Arc<std::collections::HashSet<String>>>(egui::Id::unique(
                 UNSAVED_WIDGETS,
             ))
         })
         .unwrap_or_default();
-    let active_id = ui.id().with(("active-widget", depth));
+    let active_id = ui.scope_id().with(("active-widget", depth));
     let active = ui.ctx().data_mut(|d| d.get_temp::<String>(active_id));
     let mut order: Vec<_> = (0..widgets.len()).collect();
     order.sort_by_key(|i| active.as_ref() == Some(&widgets[*i].id));
@@ -799,7 +801,7 @@ fn render_grid(
     for index in order {
         let w = &mut widgets[index];
         let min_height = w.kind.min_height();
-        let id = ui.id().with((&w.id, "canvas"));
+        let id = ui.scope_id().with((&w.id, "canvas"));
         let config_id = id.with("config-open");
         let mut open = editing
             && ui
@@ -1262,7 +1264,7 @@ fn binding_picker(
         .as_ref()
         .map(|b| format!("{} · {}", b.space.title(), b.name))
         .unwrap_or("Choose binding".into());
-    let search_id = ui.id().with("binding-search");
+    let search_id = ui.scope_id().with("binding-search");
     let mut query = ui
         .ctx()
         .data_mut(|d| d.get_temp::<String>(search_id).unwrap_or_default());
@@ -1946,7 +1948,7 @@ fn swatch(ui: &mut egui::Ui, color: Color32, size: egui::Vec2, chosen: bool) -> 
     };
     ui.painter()
         .rect(rect.shrink(2.), 3, color, stroke, egui::StrokeKind::Outside);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Colour"));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Colour"));
     response
 }
 /// A number that changes only by typing: thresholds, limits and command
@@ -2110,7 +2112,7 @@ fn render_widget(
         let blocked_reason = blocked(session, editing, true);
         // With every row healthy there is nothing to mark: the column goes.
         let marks = shared.is_none_or(|(role, _)| role != Role::Ok);
-        egui::Grid::new(ui.id().with("rows"))
+        egui::Grid::new(ui.scope_id().with("rows"))
             .num_columns(if marks { 6 } else { 5 })
             .spacing(egui::vec2(6., 4.))
             .show(ui, |ui| {
@@ -2216,7 +2218,7 @@ fn render_widget(
                                 super::write_field::show(
                                     ui,
                                     session,
-                                    egui::Id::new(("table-write", &w.id, &b.name)),
+                                    egui::Id::unique(("table-write", &w.id, &b.name)),
                                     super::write_field::Target {
                                         space: b.space,
                                         entry: &e,
@@ -2291,7 +2293,7 @@ fn render_widget(
                     .commands
                     .get(&d.command)
                     .is_none_or(|o| o.status != OutcomeStatus::Sending);
-                let id = ui.id().with(("jog", &d.direction));
+                let id = ui.scope_id().with(("jog", &d.direction));
                 let now = ui.input(|i| i.time);
                 let last = ui
                     .ctx()
@@ -2698,7 +2700,7 @@ fn render_widget(
                         };
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(
-                                egui::WidgetType::Label,
+                                egui::Role::Label,
                                 true,
                                 format!("Bit {bit} {}: {state}", name.unwrap_or_default()),
                             )
@@ -2749,7 +2751,7 @@ fn render_widget(
                 super::write_field::show(
                     ui,
                     session,
-                    egui::Id::new(("value-write", &w.id)),
+                    egui::Id::unique(("value-write", &w.id)),
                     super::write_field::Target {
                         space: binding.space,
                         entry: &e,
@@ -3189,7 +3191,7 @@ fn level_bar(
 /// Gives a custom-painted read-out an accessible label for screen readers.
 fn describe(response: &egui::Response, label: impl Into<String>) {
     let label = label.into();
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, label.trim()));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label.trim()));
 }
 /// An indicator lamp: filled when on, a ring when off, dashed when unknown.
 /// A round lamp. A lit lamp carries its state's `glyph` when it is large

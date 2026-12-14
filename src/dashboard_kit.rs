@@ -173,7 +173,7 @@ pub fn height(w: &Widget, width: f32) -> f32 {
         WidgetKind::ProgressBar => {
             title + if w.show_value { 50. } else { 18. } + if w.show_limits { 34. } else { 0. }
         }
-        WidgetKind::ValueWrite => title + if w.show_value { 60. } else { 30. },
+        WidgetKind::ValueWrite => title + if w.show_value { 62. } else { 30. },
         WidgetKind::Gauge => card + title + 112.,
         WidgetKind::StatusMatrix => {
             card + title + 28. * (w.bit_count.clamp(8, 32) as f32 / 8.).ceil()
@@ -187,7 +187,8 @@ pub fn height(w: &Widget, width: f32) -> f32 {
             card + title + rows * 34. + (rows - 1.) * 6. + 4.
         }
         WidgetKind::DataTable | WidgetKind::AlarmList => {
-            let header = if w.show_header { 22. } else { 0. };
+            // The small header captions and the grid gap below them.
+            let header = if w.show_header { 24. } else { 0. };
             // An untitled table still gets a title row when its rows need
             // attention (offline, stale), so room is kept for one.
             card + TITLE + 4. + header + 26. * w.rows.len().max(1) as f32

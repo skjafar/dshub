@@ -105,7 +105,7 @@ pub fn show(
     if enter {
         chosen = matches.get(*selected).map(|item| item.choice.clone());
     }
-    let response = egui::Modal::new(egui::Id::new("command-palette")).show(ctx, |ui| {
+    let response = egui::Modal::new(egui::Id::unique("command-palette")).show(ctx, |ui| {
         ui.set_width(460.);
         let field = ui.add(
             egui::TextEdit::singleline(query)

@@ -520,6 +520,7 @@ fn scrolling_on_a_following_plot_narrows_its_time_window() {
         delta: egui::vec2(0., 3.),
         phase: egui::TouchPhase::Move,
         modifiers: egui::Modifiers::NONE,
+        source: egui::MouseWheelSource::Wheel,
     }]);
     for _ in 0..30 {
         h.frame(vec![]);
@@ -2261,7 +2262,7 @@ fn write_fields_keep_focus_to_send_again() {
     write.binding = Some(Binding::new(Space::Register, &e));
     write.value = String::new();
     h.profile.dashboards[0].widgets = vec![write];
-    let field = egui::Id::new(("value-write", "vw")).with("edit");
+    let field = egui::Id::unique(("value-write", "vw")).with("edit");
     let enter = egui::Event::Key {
         key: egui::Key::Enter,
         physical_key: None,
@@ -2437,7 +2438,7 @@ fn restoring_a_moved_value_warns_then_writes_it() {
 fn a_hold_in_one_window_is_not_reset_by_another() {
     use super::controls::hold_progress;
     let ctx = egui::Context::default();
-    let button = egui::Id::new("confirm-device-action").with("hold-button");
+    let button = egui::Id::unique("confirm-device-action").with("hold-button");
     let main = button.with(("hold", egui::ViewportId::ROOT));
     let daughter = button.with(("hold", egui::ViewportId::from_hash_of("daughter")));
     // Held in the main window while the daughter window draws the same
@@ -2581,7 +2582,7 @@ fn plot_windows_apply_to_the_view_and_can_be_typed() {
     let (mut h, _, _) = stats_harness();
     h.pane.auto = false;
     let visible = |h: &Harness| {
-        let id = egui::Id::new((&h.pane.id, "visible-range"));
+        let id = egui::Id::unique((&h.pane.id, "visible-range"));
         h.ctx.data(|d| d.get_temp::<[f64; 2]>(id)).unwrap()
     };
     h.frame(vec![]);
@@ -2596,7 +2597,7 @@ fn plot_windows_apply_to_the_view_and_can_be_typed() {
 
     // A typed window: "2 min".
     h.frame(vec![]);
-    let field = egui::Id::new((&h.pane.id, "custom-window"));
+    let field = egui::Id::unique((&h.pane.id, "custom-window"));
     h.click("Custom");
     h.frame(vec![
         egui::Event::Text("2 min".into()),

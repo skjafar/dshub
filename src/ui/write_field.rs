@@ -64,7 +64,7 @@ pub fn show(
         blocked.is_none(),
         egui::TextEdit::singleline(&mut state.text)
             .font(egui::TextStyle::Monospace)
-            .horizontal_align(egui::Align::Max)
+            .align(egui::Align2::RIGHT_CENTER)
             .desired_width(width)
             // Exactly one control tall, so the row that holds it and the
             // widget fit measured from that row contain all of it.

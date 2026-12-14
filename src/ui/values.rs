@@ -374,7 +374,7 @@ pub fn dialog(
         }
         _ => format!("Restore {}", space.title().to_lowercase()),
     };
-    let response = egui::Modal::new(egui::Id::new((&p.id, "values"))).show(ctx, |ui| {
+    let response = egui::Modal::new(egui::Id::unique((&p.id, "values"))).show(ctx, |ui| {
         ui.set_width(720.);
         ui.heading(title);
         ui.add_space(4.);

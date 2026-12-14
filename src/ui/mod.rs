@@ -404,7 +404,6 @@ pub(super) fn edited(ctx: &egui::Context) -> bool {
                     | egui::Event::MouseMoved(_)
                     | egui::Event::PointerGone
                     | egui::Event::WindowFocused(_)
-                    | egui::Event::Screenshot { .. }
             )
         })
     })
@@ -810,14 +809,14 @@ impl Desktop {
         }
         // Ctrl+S saves the dashboard and map drafts in view.
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
-            ctx.data_mut(|d| d.insert_temp(egui::Id::new(SAVE_REQUEST), true));
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(SAVE_REQUEST), true));
         }
         let idle = ctx.memory(|m| m.focused().is_none());
         if idle
             && !self.palette_open
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Slash))
         {
-            ctx.data_mut(|d| d.insert_temp(egui::Id::new(FOCUS_SEARCH), true));
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(FOCUS_SEARCH), true));
         }
         if !self.palette_open {
             return;
@@ -1068,30 +1067,31 @@ impl Desktop {
             })
             .unwrap_or_default();
         let mut decided = None;
-        let response = egui::Modal::new(egui::Id::new("confirm-profile-switch")).show(ctx, |ui| {
-            ui.set_max_width(420.);
-            ui.heading("Switch Profile while connected?");
-            ui.label(format!(
-                "Tables and dashboards will address {device} through {name}'s maps. \
+        let response =
+            egui::Modal::new(egui::Id::unique("confirm-profile-switch")).show(ctx, |ui| {
+                ui.set_max_width(420.);
+                ui.heading("Switch Profile while connected?");
+                ui.label(format!(
+                    "Tables and dashboards will address {device} through {name}'s maps. \
                  Make sure this Profile describes this device."
-            ));
-            ui.add_space(8.);
-            ui.horizontal(|ui| {
-                let cancel = ui.button("Cancel");
-                if ui.memory(|m| m.focused().is_none()) {
-                    cancel.request_focus();
-                }
-                if cancel.clicked() {
-                    decided = Some(false);
-                }
-                if ui
-                    .button(RichText::new("Switch").color(colors::role(ui, Role::Warn)))
-                    .clicked()
-                {
-                    decided = Some(true);
-                }
+                ));
+                ui.add_space(8.);
+                ui.horizontal(|ui| {
+                    let cancel = ui.button("Cancel");
+                    if ui.memory(|m| m.focused().is_none()) {
+                        cancel.request_focus();
+                    }
+                    if cancel.clicked() {
+                        decided = Some(false);
+                    }
+                    if ui
+                        .button(RichText::new("Switch").color(colors::role(ui, Role::Warn)))
+                        .clicked()
+                    {
+                        decided = Some(true);
+                    }
+                });
             });
-        });
         if response.should_close() {
             decided.get_or_insert(false);
         }
@@ -1856,7 +1856,7 @@ impl Desktop {
         }
         if let Some(error) = &self.load_error {
             let mut dismissed = false;
-            egui::Modal::new(egui::Id::new("load-error")).show(ctx, |ui| {
+            egui::Modal::new(egui::Id::unique("load-error")).show(ctx, |ui| {
                 ui.set_max_width(520.);
                 ui.heading("Saved settings could not be read");
                 ui.label(error);
@@ -1946,7 +1946,7 @@ pub(crate) const FOCUS_SEARCH: &str = "focus-search";
 const SAVE_REQUEST: &str = "save-request";
 /// Whether Ctrl+S was pressed this frame: unsaved drafts in view save.
 pub(super) fn save_requested(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<bool>(egui::Id::new(SAVE_REQUEST)))
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(SAVE_REQUEST)))
         .unwrap_or(false)
 }
 /// How long a critical command's Confirm button must be held.
@@ -1986,7 +1986,7 @@ impl Desktop {
         let acting = profile.clone().require_confirmation();
         let name = profile.name.clone();
         let mut choice = None;
-        let response = egui::Modal::new(egui::Id::new("import-confirmation")).show(ctx, |ui| {
+        let response = egui::Modal::new(egui::Id::unique("import-confirmation")).show(ctx, |ui| {
             ui.set_max_width(460.);
             ui.heading(format!("Import {name}"));
             ui.label(format!(
@@ -2033,7 +2033,7 @@ fn confirm_modal(ctx: &egui::Context, session: &mut Session) {
     let Some((message, action)) = session.confirm.clone() else {
         return;
     };
-    let response = egui::Modal::new(egui::Id::new("confirm-device-action")).show(ctx, |ui| {
+    let response = egui::Modal::new(egui::Id::unique("confirm-device-action")).show(ctx, |ui| {
         ui.set_max_width(420.);
         ui.heading(if session.confirm_hold {
             "Confirm critical command"
@@ -2088,32 +2088,34 @@ impl eframe::App for Desktop {
                         "native smoke test did not acquire control"
                     );
                 }
+                // The image arrives in a callback after the frame is drawn:
+                // save it there, then close the window.
+                let shot = ctx.clone();
+                let path = path.clone();
                 ctx.send_viewport_cmd_to(
                     egui::ViewportId::ROOT,
-                    egui::ViewportCommand::Screenshot(egui::UserData::default()),
+                    egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(
+                        move |image| {
+                            let bytes: Vec<u8> =
+                                image.pixels().iter().flat_map(|p| p.to_array()).collect();
+                            if let Err(e) = image::save_buffer(
+                                &path,
+                                &bytes,
+                                image.width() as u32,
+                                image.height() as u32,
+                                image::ColorType::Rgba8,
+                            ) {
+                                log::error!("Cannot save the screenshot to {path}: {e}");
+                            }
+                            shot.send_viewport_cmd_to(
+                                egui::ViewportId::ROOT,
+                                egui::ViewportCommand::Close,
+                            );
+                            shot.request_repaint();
+                        },
+                    )),
                 );
                 self.screenshot_requested = true;
-            }
-            for event in ctx.input(|i| i.events.clone()) {
-                if let egui::Event::Screenshot {
-                    viewport_id, image, ..
-                } = event
-                {
-                    if viewport_id != egui::ViewportId::ROOT {
-                        continue;
-                    }
-                    let bytes: Vec<u8> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
-                    match image::save_buffer(
-                        &path,
-                        &bytes,
-                        image.width() as u32,
-                        image.height() as u32,
-                        image::ColorType::Rgba8,
-                    ) {
-                        Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                        Err(e) => self.session.notice = e.to_string(),
-                    }
-                }
             }
         }
         self.touched |= edited(ctx);
@@ -2348,7 +2350,7 @@ impl eframe::App for Desktop {
                 // current monitor; bring it next to the main window. Checked
                 // once per window, and only where the platform reports
                 // monitors at all (the main window has one).
-                let checked = egui::Id::new(("monitor-checked", &window.id));
+                let checked = egui::Id::unique(("monitor-checked", &window.id));
                 let placed = ctx.input(|i| i.viewport().outer_rect.is_some());
                 if placed && !ctx.data(|d| d.get_temp::<bool>(checked).unwrap_or(false)) {
                     ctx.data_mut(|d| d.insert_temp(checked, true));
@@ -2375,7 +2377,7 @@ impl eframe::App for Desktop {
                 }
                 // A torn-off window has no top bar of its own, so it shows
                 // the shared device state in a strip of its own.
-                egui::Panel::top(egui::Id::new(("window-state", &window.id)))
+                egui::Panel::top(egui::Id::unique(("window-state", &window.id)))
                     .frame(
                         egui::Frame::new()
                             .fill(theme::of(viewport_ui).surface)
@@ -2404,8 +2406,8 @@ impl eframe::App for Desktop {
         }
         self.touched |= touched || !closed.is_empty();
         // `/` with no search field in view does nothing.
-        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new(FOCUS_SEARCH)));
-        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new(SAVE_REQUEST)));
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(FOCUS_SEARCH)));
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(SAVE_REQUEST)));
         for i in closed.into_iter().rev() {
             let window = self.saved.windows.remove(i);
             for (_, p) in window.dock.iter_all_tabs() {
@@ -2558,7 +2560,7 @@ fn draw_dock(
         return;
     }
     DockArea::new(dock)
-        .id(egui::Id::new(id))
+        .id(egui::Id::unique(id))
         .style(theme::dock_style(ui))
         // Tab context menus carry move/focus/duplicate; the per-leaf collapse
         // and close-all buttons only added clutter beside every tab bar.

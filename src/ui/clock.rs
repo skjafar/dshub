@@ -7,10 +7,10 @@ fn zone() -> &'static TimeZone {
     ZONE.get_or_init(TimeZone::system)
 }
 
-fn zoned(unix_ms: f64) -> Option<jiff::Zoned> {
+fn zoned(unix_ms: f64) -> Option<jiff::ZonedDateTime> {
     Timestamp::from_millisecond(unix_ms as i64)
         .ok()
-        .map(|t| t.to_zoned(zone().clone()))
+        .map(|t| t.to_zoned_datetime(zone().clone()))
 }
 
 /// `14:03:27.512` in the local time zone.

@@ -128,7 +128,6 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     visuals.window_fill = p.surface;
     visuals.faint_bg_color = p.raised;
     visuals.extreme_bg_color = p.well;
-    visuals.code_bg_color = p.raised;
     visuals.window_stroke = Stroke::new(1_f32, p.ghost_strong);
     visuals.window_corner_radius = CornerRadius::same(RADIUS_CARD);
     visuals.menu_corner_radius = CornerRadius::same(RADIUS_CARD);
@@ -151,7 +150,12 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     visuals.error_fg_color = super::colors::rgb(dark, crate::model::Role::Error);
     visuals.indent_has_left_vline = false;
     // Tables opt into stripes; key/value grids stay plain.
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
+    // egui_extras tables space cells by their margin, not by item spacing:
+    // 3 px above and below keeps the 30 px row pitch of 24 px rows, and
+    // 4 px each side the 8 px between columns.
+    visuals.table.cell_margin = Margin::symmetric(4, 3);
 
     let w = &mut visuals.widgets;
     w.noninteractive.bg_fill = p.surface;

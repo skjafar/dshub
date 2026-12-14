@@ -14,7 +14,7 @@ pub fn show(ctx: &egui::Context, session: &mut Session) {
     let palette = theme::palette(ctx.global_style().visuals.dark_mode);
     let mut dismiss = None;
     let mut undo = None;
-    egui::Area::new(egui::Id::new("toasts"))
+    egui::Area::new(egui::Id::unique("toasts"))
         .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-14., -30.))
         .order(egui::Order::Foreground)
         .interactable(true)

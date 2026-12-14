@@ -380,7 +380,7 @@ pub fn is_dragging(ctx: &egui::Context, id: &str) -> bool {
 
 pub fn with_frame(ctx: &egui::Context, f: impl FnOnce(&mut Frame)) {
     ctx.data_mut(|d| {
-        let frame = d.get_temp_mut_or_default::<Frame>(egui::Id::new(FRAME));
+        let frame = d.get_temp_mut_or_default::<Frame>(egui::Id::unique(FRAME));
         f(frame);
     });
 }

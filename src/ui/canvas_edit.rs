@@ -15,7 +15,7 @@ pub fn snap(v: f32) -> f32 {
 }
 
 fn selection_id() -> egui::Id {
-    egui::Id::new("dashboard-selection")
+    egui::Id::unique("dashboard-selection")
 }
 pub fn selection(ctx: &egui::Context) -> BTreeSet<String> {
     ctx.data(|d| d.get_temp(selection_id())).unwrap_or_default()
@@ -105,7 +105,7 @@ struct History {
     redo: Vec<String>,
 }
 fn history_id(dashboard: &str) -> egui::Id {
-    egui::Id::new(("layout-history", dashboard))
+    egui::Id::unique(("layout-history", dashboard))
 }
 
 /// Records the layout once an edit is complete (no button held). Call each

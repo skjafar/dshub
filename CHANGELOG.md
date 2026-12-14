@@ -1,3 +1,9 @@
+## [0.3.8] - 2026-12-14 - egui 0.38
+
+- Update to egui/eframe 0.38, egui_dock 0.23, egui_plot 0.39, egui-phosphor 0.15, jiff 1.1 and if-addrs 0.16, and to the latest compatible versions of the other dependencies. Rust 1.95 or newer is required.
+- Tables keep their row spacing. Plot grid lines are lighter.
+- Data tables and write fields on the built-in dashboards are 2 px taller, so that their text fits with the new text rendering of egui 0.38.
+
 ## [0.3.7] - 2026-12-14 - Dependency security update
 
 - serde_json is updated to 1.0.157. This version repairs three security advisories: RUSTSEC-2026-0650 (a deep JSON file can overflow the stack), RUSTSEC-2026-0649 (a `RawValue` read from a `Map` skips the JSON validation) and RUSTSEC-2026-0659 (a `bool` map key can make an error message that is not UTF-8). DSHub reads JSON from the Profile files and values files that users import.
