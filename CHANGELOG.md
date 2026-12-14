@@ -1,3 +1,9 @@
+## [0.3.7] - 2026-12-14 - Dependency security update
+
+- serde_json is updated to 1.0.157. This version repairs three security advisories: RUSTSEC-2026-0650 (a deep JSON file can overflow the stack), RUSTSEC-2026-0649 (a `RawValue` read from a `Map` skips the JSON validation) and RUSTSEC-2026-0659 (a `bool` map key can make an error message that is not UTF-8). DSHub reads JSON from the Profile files and values files that users import.
+- serde, serde_core and serde_derive are updated to 1.0.230, and pin-project-lite to 0.2.19. The earlier versions were yanked.
+- Use this version instead of 0.3.6. It has the same changes as 0.3.6.
+
 ## [0.3.6] - 2026-12-14 - A clearer interface
 
 - The top bar shows if this session has Control, as a lock segment. It also shows the number of writes that are pending, that have no acknowledgement, or that the device refused. A Ctrl+K button opens the command palette. A separate window shows the device state in a strip at its top.
