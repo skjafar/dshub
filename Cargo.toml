@@ -32,6 +32,12 @@ jiff = "1.1"
 # Paused-clock tests for the rate limiter and poll tasks.
 tokio = { version = "1", features = ["test-util"] }
 
+# Dependencies build without debug information. This makes debug builds
+# much smaller and faster to link. DSHub's own code keeps full debug
+# information.
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 lto = "thin"
 strip = true

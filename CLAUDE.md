@@ -72,9 +72,10 @@ Paths: a spec is in `docs/specs/<name>/<name>.md`. The tracker is `docs/specs/SP
 3. Before a merge, check: the targets and their before/after results; the full diff (no debug code, no files outside the brief); a clean build with no new warnings; the checks in `docs/specs/REGRESSION.md` for the changed areas; the spec, its logs and the tracker; the commit text.
 4. Merge: rebase onto master, run the tests again if master changed, then fast-forward only. Commit only after the user approves. Push only when the user says "push".
 5. After a merge: tell the other active sessions that master moved, delete the branch, move the spec folder to `docs/specs/Done/`, and update the tracker. Archive the session after the user agrees.
-6. Tell the user in one line about each request from a session for a user action or decision.
-7. When a session reports a blocked test, add it as a test to the open spec that can run it. If no open spec fits, ask the user.
-8. Only the orchestrator does release work: the version number, the CHANGELOG release section, tags, GitHub releases and the `dshub-bin` AUR package.
+6. Remove each spec worktree, with its `target/` folder, after its merge or when its spec stops. First make sure that it has no work that is not committed or not copied. Each worktree builds its own `target/` folder of many GB.
+7. Tell the user in one line about each request from a session for a user action or decision.
+8. When a session reports a blocked test, add it as a test to the open spec that can run it. If no open spec fits, ask the user.
+9. Only the orchestrator does release work: the version number, the CHANGELOG release section, tags, GitHub releases and the `dshub-bin` AUR package.
 
 ## Design direction
 
