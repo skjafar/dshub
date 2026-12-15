@@ -32,6 +32,50 @@ The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering 
 - Use the existing version-one portable Profile format for import/export and preserve compatibility with all sixteen dashboard widget kinds.
 - Keep line-ending-only changes out of diffs. Shell scripts use LF; Windows batch scripts use CRLF.
 
+## Spec orchestration
+
+One session is the **orchestrator**. It writes or starts the specs, starts one **spec session** for each spec, gives out the rig, checks the finished work, merges it and does all release work.
+
+Paths: a spec is in `docs/specs/<name>/<name>.md`. The tracker is `docs/specs/SPECS_TRACKER.md`. The regression list is `docs/specs/REGRESSION.md`. Finished specs move to `docs/specs/Done/`.
+
+**No commit without approval.** Spec sessions and the orchestrator never commit unless the user approves that commit.
+
+### Spec tracker
+
+`docs/specs/SPECS_TRACKER.md` tracks all specs. Keep it current:
+
+1. When you create a spec, add a row to the overview table and a one-line brief under "Draft specs". Write the date of creation.
+2. When the work on a spec starts, change its status to Active and move its brief to "Active specs".
+3. When a spec is finished, change its status to Done (or Closed, if an item stays open). Write the date of implementation and the main result in the table.
+4. For a finished spec, write a short record: a brief of one or two lines, and two to five benefits, with measured numbers (before → after) where the spec has them. Write the open items of a Closed spec.
+5. Keep the tracker short. A reader must see the state of all specs in less than a minute.
+6. Update the tracker in the same commit as the spec change.
+
+### Rules for a spec session
+
+1. Work on one spec only, on your own branch `<area>/<task>` in your own worktree, from the latest master. **Plan first:** before you change a file, present a plan to the user and get the user's approval. Do this for each spec and for each later change of the plan.
+2. Change only the files that your brief permits.
+3. Confirm each finding with a test before the fix. Run the same test after the fix. Record both results in the spec.
+4. Keep the scripts and `logs/` in the spec folder. Update the spec tracker. Put changelog lines under "Unreleased" only.
+5. Ask the user before your commit, and commit only after the user approves. Make one commit for the finished spec, on your branch. Write the commit text in Simplified Technical English, with no tool names, vendor names or attribution lines.
+6. **Do not merge, do not rebase onto master, do not push.** The orchestrator does all merges and repairs all merge conflicts.
+7. **Do not do release work:** no version numbers, tags, GitHub releases or changes to the `dshub-bin` AUR package. Only the orchestrator does release work.
+8. **The rig is shared.** The rig is the emulator ports (TCP 2009 and UDP 2011, used by the emulator test, the conformance test and `tests/native-smoke.sh`) and the physical devices on the network. Ask the orchestrator for the rig before you use it. Tell it when you stop. Never run smoke fixtures against physical devices.
+9. Ask the user directly for device actions (cable, power, network). Tell the orchestrator about the request too.
+10. Before you report a finished spec, run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets --all-features -- -D warnings`. With the rig, also run the checks in `docs/specs/REGRESSION.md` for the areas that you changed.
+11. Report to the orchestrator: at each finished target, at each decision for the user, when you are blocked, and when the spec is finished. **Blocked tests:** if a test cannot run because a feature is missing, record it in your spec as an open item and report it to the orchestrator. Do not drop the test.
+
+### Rules for the orchestrator
+
+1. At most **2** active spec sessions. There are no file locks: each session works in its own worktree. The orchestrator repairs merge conflicts when it rebases a branch before the merge.
+2. Give the rig to one session at a time. Record who holds it.
+3. Before a merge, check: the targets and their before/after results; the full diff (no debug code, no files outside the brief); a clean build with no new warnings; the checks in `docs/specs/REGRESSION.md` for the changed areas; the spec, its logs and the tracker; the commit text.
+4. Merge: rebase onto master, run the tests again if master changed, then fast-forward only. Commit only after the user approves. Push only when the user says "push".
+5. After a merge: tell the other active sessions that master moved, delete the branch, move the spec folder to `docs/specs/Done/`, and update the tracker. Archive the session after the user agrees.
+6. Tell the user in one line about each request from a session for a user action or decision.
+7. When a session reports a blocked test, add it as a test to the open spec that can run it. If no open spec fits, ask the user.
+8. Only the orchestrator does release work: the version number, the CHANGELOG release section, tags, GitHub releases and the `dshub-bin` AUR package.
+
 ## Design direction
 
 DSHub serves embedded engineers inspecting raw device data and operators monitoring equipment. The interface should be calm, precise and capable: dense, readable and explicit about current device state. Use tonal hierarchy and stable numeric alignment. Status information must remain distinguishable in both dark and light themes. Slight decorative animation is permitted, but avoid decoration and animation that compete with device information.
