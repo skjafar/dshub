@@ -1092,19 +1092,24 @@ fn plot_windows_keep_extremes_when_thinned() {
     let h: std::collections::VecDeque<[f64; 2]> = (0..10_000)
         .map(|i| [i as f64, if i == 5_000 { 99. } else { 0. }])
         .collect();
-    let points = panes::window(&h, 1_000., 9_000., 500);
-    assert!(points.len() <= 504);
+    let raw = panes::window(&h, 1_000., 9_000.);
     // The sample on each side of the range comes too, so that the line goes
     // to the edges of the range.
-    assert_eq!(points.first().unwrap()[0], 999.);
-    assert_eq!(points.last().unwrap()[0], 9_001.);
+    assert_eq!(raw.first().unwrap()[0], 999.);
+    assert_eq!(raw.last().unwrap()[0], 9_001.);
+    // Columns of 16 samples: at most 4 points for each column.
+    let drawn = panes::thin(&raw, 16., panes::gap_limit(&raw));
+    assert!(drawn.points.len() <= 4 * (8_003 / 16 + 2));
+    assert!(drawn.breaks.is_empty());
+    assert_eq!(drawn.points.first(), raw.first());
+    assert_eq!(drawn.points.last(), raw.last());
     assert!(
-        points.iter().any(|p| p[1] == 99.),
+        drawn.points.iter().any(|p| p[1] == 99.),
         "the spike must survive thinning"
     );
-    assert_eq!(panes::window(&h, 10., 19., 500).len(), 12);
+    assert_eq!(panes::window(&h, 10., 19.).len(), 12);
     assert_eq!(
-        panes::window(&h, -5., 0., 500).len(),
+        panes::window(&h, -5., 0.).len(),
         2,
         "no sample before the first"
     );
@@ -2805,4 +2810,245 @@ fn a_dashboard_too_wide_for_its_pane_wraps_and_is_restored() {
         .iter()
         .all(|w| w.position.unwrap()[0] + w.width <= 650.));
     assert_eq!(kept, saved, "the saved layout is kept to put back");
+}
+
+// Stable Plot curves (spec `docs/specs/plot-stable-curves`): tests T1, T2,
+// T3 and T5.
+
+/// Random values that are the same in each run.
+struct Noise(u64);
+impl Noise {
+    fn next(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// The lines that the Plot pane draws for one trace when its visible range
+/// is `from..=to` in a plot of `width` pixels. Each item is one line.
+fn drawn(
+    h: &std::collections::VecDeque<[f64; 2]>,
+    from: f64,
+    to: f64,
+    width: f64,
+) -> Vec<Vec<[f64; 2]>> {
+    let margin = (to - from) * 0.25;
+    let raw = panes::window(h, from - margin, to + margin);
+    let drawn = panes::thin(
+        &raw,
+        panes::column_width(to - from, width as f32),
+        panes::gap_limit(&raw),
+    );
+    drawn.lines().map(<[_]>::to_vec).collect()
+}
+
+/// The lowest and the highest value of the lines in the column `c0..c1`:
+/// the points in the column, and the lines where they cross its edges.
+fn column_extent(lines: &[Vec<[f64; 2]>], c0: f64, c1: f64) -> Option<(f64, f64)> {
+    let mut extent: Option<(f64, f64)> = None;
+    let mut add = |v: f64| {
+        extent = Some(extent.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))));
+    };
+    for line in lines {
+        for p in line.iter().filter(|p| p[0] >= c0 && p[0] < c1) {
+            add(p[1]);
+        }
+        for pair in line.windows(2) {
+            let ([t0, v0], [t1, v1]) = (pair[0], pair[1]);
+            for edge in [c0, c1] {
+                if t0 < edge && edge < t1 {
+                    add(v0 + (v1 - v0) * (edge - t0) / (t1 - t0));
+                }
+            }
+        }
+    }
+    extent
+}
+
+#[test]
+fn t1_plot_points_stay_when_the_view_moves() {
+    let mut noise = Noise(7);
+    let h: std::collections::VecDeque<[f64; 2]> = (0..20_000)
+        .map(|i| [i as f64 * 0.05, 2.5 + noise.next() * 1e-3])
+        .collect();
+    let width = 760.;
+    let (from, to) = (300., 500.);
+    let column = (to - from) / width;
+    let before = drawn(&h, from, to, width).concat();
+    let mut changed = vec![];
+    for part in [0.001, 0.01, 0.1] {
+        let d = (to - from) * part;
+        let after = drawn(&h, from + d, to + d, width).concat();
+        // The visible time in both views, less one column at each edge.
+        let (a, b) = (from + d + column, to - column);
+        let inside = |points: &[[f64; 2]]| -> Vec<[f64; 2]> {
+            points
+                .iter()
+                .copied()
+                .filter(|p| p[0] >= a && p[0] <= b)
+                .collect()
+        };
+        let (x, y) = (inside(&before), inside(&after));
+        let same = x.iter().filter(|p| y.contains(p)).count();
+        eprintln!(
+            "T1 move {:>5.1} %: {} points before, {} after, {} the same",
+            part * 100.,
+            x.len(),
+            y.len(),
+            same
+        );
+        if x != y {
+            changed.push(part);
+        }
+    }
+    assert!(changed.is_empty(), "points changed for moves {changed:?}");
+}
+
+#[test]
+fn t2_plot_columns_keep_the_top_and_bottom_of_all_samples() {
+    // 760 columns of 0.125 s.
+    let width = 760.;
+    let (from, to) = (1000., 1000. + 95.);
+    let column = (to - from) / width;
+    let mut failed = vec![];
+    for n in [500, 1999, 2001, 50_000] {
+        let mut noise = Noise(n as u64);
+        let step = (to - from) / n as f64;
+        let h: std::collections::VecDeque<[f64; 2]> = (0..n)
+            .map(|i| {
+                let t = from + (i as f64 + 0.25 + noise.next() * 0.5) * step;
+                [t, noise.next()]
+            })
+            .collect();
+        let raw = vec![h.iter().copied().collect::<Vec<_>>()];
+        let lines = drawn(&h, from, to, width);
+        let wrong = (0..width as usize)
+            .filter(|&c| {
+                let (c0, c1) = (from + c as f64 * column, from + (c + 1) as f64 * column);
+                let (a, b) = (column_extent(&raw, c0, c1), column_extent(&lines, c0, c1));
+                match (a, b) {
+                    (Some(a), Some(b)) => (a.0 - b.0).abs() > 1e-12 || (a.1 - b.1).abs() > 1e-12,
+                    (a, b) => a.is_some() != b.is_some(),
+                }
+            })
+            .count();
+        let points: usize = lines.iter().map(Vec::len).sum();
+        eprintln!("T2 {n:>6} samples: {points} points drawn, {wrong} of 760 columns wrong");
+        if wrong > 0 {
+            failed.push((n, wrong));
+        }
+    }
+    assert!(failed.is_empty(), "(samples, wrong columns): {failed:?}");
+}
+
+#[test]
+fn t3_plot_lines_break_at_a_gap() {
+    // Samples each 50 ms, with no samples for 30 s.
+    let history = |end: f64, gap: f64| -> std::collections::VecDeque<[f64; 2]> {
+        (0..(end * 20.) as usize)
+            .map(|i| i as f64 * 0.05)
+            .filter(|t| *t < gap || *t >= gap + 30.)
+            .map(|t| [t, (t * 3.).sin()])
+            .collect()
+    };
+    let mut failed = vec![];
+    // A view with all the samples drawn, and a wide view that is thinned.
+    for (end, gap) in [(100., 40.), (600., 300.)] {
+        let h = history(end, gap);
+        let lines = drawn(&h, 0., end, 760.);
+        let across = lines
+            .iter()
+            .flat_map(|l| l.windows(2))
+            .filter(|p| p[0][0] < gap && p[1][0] >= gap + 30.)
+            .count();
+        let points = lines.concat();
+        let before = points.iter().any(|p| p[0] >= gap - 1. && p[0] < gap);
+        let after = points.iter().any(|p| p[0] >= gap + 30. && p[0] < gap + 31.);
+        eprintln!(
+            "T3 {} s, gap at {gap} s: {} lines, {across} segments across the gap, samples before: {before}, after: {after}",
+            end,
+            lines.len()
+        );
+        if across > 0 || !before || !after {
+            failed.push(end);
+        }
+    }
+    assert!(failed.is_empty(), "lines across a gap in views {failed:?}");
+}
+
+/// The number of points in the line shapes of a frame.
+fn line_points(out: &egui::FullOutput) -> usize {
+    fn count(shape: &egui::Shape) -> usize {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().map(count).sum(),
+            egui::Shape::Path(path) => path.points.len(),
+            egui::Shape::LineSegment { .. } => 2,
+            _ => 0,
+        }
+    }
+    out.shapes.iter().map(|s| count(&s.shape)).sum()
+}
+
+/// T5. Run in a release build:
+/// `cargo test --locked --release -- --ignored --nocapture t5_`.
+#[test]
+#[ignore = "speed test: run in a release build"]
+fn t5_a_plot_of_one_hour_draws_fast() {
+    let mut h = Harness::new(PaneKind::Plot);
+    let now = crate::communicator::now_ms() / 1000.;
+    let mut noise = Noise(5);
+    for (i, e) in h.profile.entries(Space::Register)[..8]
+        .to_vec()
+        .iter()
+        .enumerate()
+    {
+        let id = format!("trace-{i}");
+        h.series.push(PlotSeries {
+            id: id.clone(),
+            binding: Binding::new(Space::Register, e),
+            enabled: true,
+        });
+        h.pane.plot_series.push(id);
+        h.session.histories.insert(
+            (Space::Register, e.address),
+            (0..72_000)
+                .map(|n| [now - 3600. + n as f64 * 0.05, i as f64 + noise.next()])
+                .collect(),
+        );
+    }
+    h.pane.plot_span = 3600.;
+    h.pane.auto = true;
+    let timed = |h: &mut Harness| {
+        let mut times: Vec<_> = (0..7)
+            .map(|_| {
+                let started = std::time::Instant::now();
+                let out = h.frame(vec![]);
+                let took = started.elapsed();
+                (took, out.shapes.len(), line_points(&out))
+            })
+            .collect();
+        times.sort();
+        times[3]
+    };
+    h.frame(vec![]);
+    let (hour, shapes, points) = timed(&mut h);
+    eprintln!("T5 1 h, 8 traces of 72000 samples: {hour:?} for each frame, {shapes} shapes, {points} line points");
+    assert!(points > 8 * 500, "the traces must be drawn");
+    // Zoom in about 200 times, as `a_zoomed_plot_draws_only_what_is_visible`.
+    h.pane.auto = false;
+    h.frame(vec![]);
+    h.frame(vec![egui::Event::PointerMoved(egui::pos2(700., 500.))]);
+    for _ in 0..4 {
+        h.frame(vec![egui::Event::Zoom(4.)]);
+    }
+    let (zoomed, shapes, points) = timed(&mut h);
+    eprintln!("T5 zoomed about 200 times: {zoomed:?} for each frame, {shapes} shapes, {points} line points");
+    if !cfg!(debug_assertions) {
+        assert!(
+            hour < std::time::Duration::from_millis(50),
+            "1 h frame: {hour:?}"
+        );
+    }
 }

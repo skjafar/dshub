@@ -1,0 +1,10 @@
+b636609
+    Finished `release` profile [optimized] target(s) in 8m 09s
+
+running 1 test
+T5 1 h, 8 traces of 72000 samples: 3.147954ms for each frame, 162 shapes
+T5 zoomed about 200 times: 3.137136ms for each frame, 181 shapes
+test ui::tests::t5_a_plot_of_one_hour_draws_fast ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 173 filtered out; finished in 0.09s
+

@@ -2879,13 +2879,18 @@ fn render_widget(
                     .show(ui, |plot| {
                         if let Some(h) = session.histories.get(&(binding.space, binding.address)) {
                             if let Some(last) = h.back() {
-                                let points = super::panes::window(
-                                    h,
-                                    last[0] - w.time_span,
-                                    last[0],
-                                    super::panes::MAX_TRACE_POINTS,
-                                );
-                                plot.line(egui_plot::Line::new("", points).color(line));
+                                // The same thinning and gap breaks as the Plot pane.
+                                let raw = super::panes::window(h, last[0] - w.time_span, last[0]);
+                                let column = super::panes::column_width(w.time_span, room.x);
+                                let drawn =
+                                    super::panes::thin(&raw, column, super::panes::gap_limit(&raw));
+                                for part in drawn.lines() {
+                                    plot.line(
+                                        egui_plot::Line::new("", part.to_vec())
+                                            .color(line)
+                                            .allow_band(false),
+                                    );
+                                }
                             }
                         }
                     })

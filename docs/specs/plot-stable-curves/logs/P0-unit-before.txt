@@ -1,0 +1,50 @@
+b636609
+warning: variable does not need to be mutable
+    --> src/ui/tests.rs:3005:9
+     |
+3005 |     let mut timed = |h: &mut Harness| {
+     |         ----^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dshub` (lib test) generated 1 warning (run `cargo fix --lib -p dshub --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.74s
+
+running 5 tests
+test ui::tests::a_zoomed_plot_draws_only_what_is_visible ... ok
+test ui::tests::plot_windows_keep_extremes_when_thinned ... ok
+test ui::tests::t1_plot_points_stay_when_the_view_moves ... T1 move   0.1 %: 1137 points before, 1138 after, 763 the same
+T1 move   1.0 %: 1128 points before, 1129 after, 798 the same
+T1 move  10.0 %: 1025 points before, 1025 after, 846 the same
+
+thread 'ui::tests::t1_plot_points_stay_when_the_view_moves' (533981) panicked at src/ui/tests.rs:2901:5:
+points changed for moves [0.001, 0.01, 0.1]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ui::tests::t2_plot_columns_keep_the_top_and_bottom_of_all_samples ... T2    500 samples: 500 points drawn, 0 of 760 columns wrong
+T2   1999 samples: 1999 points drawn, 0 of 760 columns wrong
+T2   2001 samples: 1335 points drawn, 392 of 760 columns wrong
+T2  50000 samples: 2002 points drawn, 313 of 760 columns wrong
+
+thread 'ui::tests::t2_plot_columns_keep_the_top_and_bottom_of_all_samples' (533982) panicked at src/ui/tests.rs:2938:5:
+(samples, wrong columns): [(2001, 392), (50000, 313)]
+FAILED
+test ui::tests::t3_plot_lines_break_at_a_gap ... T3 100 s, gap at 40 s: 1 lines, 1 segments across the gap, samples before: true, after: true
+T3 600 s, gap at 300 s: 1 lines, 1 segments across the gap, samples before: true, after: true
+
+thread 'ui::tests::t3_plot_lines_break_at_a_gap' (533992) panicked at src/ui/tests.rs:2973:5:
+lines across a gap in views [100.0, 600.0]
+FAILED
+
+failures:
+
+failures:
+    ui::tests::t1_plot_points_stay_when_the_view_moves
+    ui::tests::t2_plot_columns_keep_the_top_and_bottom_of_all_samples
+    ui::tests::t3_plot_lines_break_at_a_gap
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 169 filtered out; finished in 2.77s
+
+error: test failed, to rerun pass `--lib`

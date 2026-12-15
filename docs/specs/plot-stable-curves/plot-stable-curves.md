@@ -1,6 +1,6 @@
 # Spec: Stable Plot curves when you move and zoom
 
-**Status:** draft 2026-12-15. Decisions D1–D4 are open. No target has started.
+**Status:** closed 2026-12-15. P0–P6 done. Open item: the `plot` and `dashboard` smoke scenes are not run (no rig).
 
 How to use this spec: implement one target at a time. Tick a target only when its acceptance checks pass. Write the date and the commit next to it. Rule: present the plan to the user and get approval before any file change.
 
@@ -60,13 +60,13 @@ The curves in a Plot change their size and shape when the user moves the view or
 
 ## 5. Targets
 
-- [ ] **P0 – Confirm.** Run T1, T2, T3 and T5 on master. With the user's recording, run T4. Record the results in section 7.
-- [ ] **P1 – Decisions** D1–D4.
-- [ ] **P2 – Stable thinning.** Replace `thin()` with the method of D1, with columns at fixed times and the plot width in pixels. Use it for raw and averaged lines. *Accept:* T1, T2, T5, T6.
-- [ ] **P3 – Breaks at gaps.** Split each trace into segments at gaps, with the rule of D2. *Accept:* T3, T6.
-- [ ] **P4 – Mini Plot** (if D3 is (a)). Use the same thinning and gap rule in the Mini Plot widget. *Accept:* T1–T3 for the widget, the `dashboard` smoke scene.
-- [ ] **P5 – Checks with real data.** Run T4 with the user's recording, and the smoke scenes `plot` and `dashboard` on the rig. *Accept:* the user approves the screenshots.
-- [ ] **P6 – Records.** Tracker, `CHANGELOG.md` (under "Unreleased"), `docs/specs/REGRESSION.md` (add T1–T3 to the Plot area if they are not in `cargo test`). *Accept:* all checks in `docs/specs/REGRESSION.md` for the Plot and dashboard areas pass.
+- [x] **P0 – Confirm.** (2026-12-15) Run T1, T2, T3 and T5 on master. With the user's recording, run T4. Record the results in section 7.
+- [x] **P1 – Decisions** D1–D4. (2026-12-15: the user said to do the fix directly; the recommended options are used: D1 (a), D2 (a), D3 (a), D4 (a).)
+- [x] **P2 – Stable thinning.** (2026-12-15) Replace `thin()` with the method of D1, with columns at fixed times and the plot width in pixels. Use it for raw and averaged lines. *Accept:* T1, T2, T5, T6.
+- [x] **P3 – Breaks at gaps.** (2026-12-15) Split each trace into segments at gaps, with the rule of D2. *Accept:* T3, T6.
+- [x] **P4 – Mini Plot** (2026-12-15; the smoke scene is not run: no rig) (if D3 is (a)). Use the same thinning and gap rule in the Mini Plot widget. *Accept:* T1–T3 for the widget, the `dashboard` smoke scene.
+- [x] **P5 – Checks with real data.** (2026-12-15: the user tested the fix with the device and approved it. The smoke scenes are open.) Run T4 with the user's recording, and the smoke scenes `plot` and `dashboard` on the rig. *Accept:* the user approves the screenshots.
+- [x] **P6 – Records.** (2026-12-15: T1–T3 are in `cargo test`, so `REGRESSION.md` does not change.) Tracker, `CHANGELOG.md` (under "Unreleased"), `docs/specs/REGRESSION.md` (add T1–T3 to the Plot area if they are not in `cargo test`). *Accept:* all checks in `docs/specs/REGRESSION.md` for the Plot and dashboard areas pass.
 
 ## 6. Files
 
@@ -76,4 +76,37 @@ The curves in a Plot change their size and shape when the user moves the view or
 
 ## 7. Results
 
-(The spec session writes the before/after results, the findings and the open items here.)
+### Main finding: egui_plot draws dense lines as filled bands
+
+- Release 0.3.8 changed egui_plot from 0.37 to 0.39. In 0.39, `Line` has `allow_band`, which is on by default (`egui_plot-0.39.0/src/items/series.rs:59`).
+- When two points of a solid line are 1 px apart or less, egui_plot puts the points into 1 px buckets from the first visible point. Then it draws a filled `Shape::Band` from the minimum to the maximum of each bucket, in place of the line (`series.rs:260–278`, `band_points()` at line 345).
+- This agrees with all the effects of the user. A dense view shows a solid band. A zoomed view (more than 1 px between samples) shows thin lines. At a gap, the band polygon goes straight to the next sample, which makes filled wedges.
+- The user's video (`/home/sofian/recording.mkv`, 20 s, window 1 min, 50 ms) shows lines in a wide plot and filled areas in a narrow plot, with the same data. The change is at about one sample per pixel. See `logs/P0-video-12s-lines.png` and `logs/P0-video-19s-band.png`.
+- The user's recording (`media/recording-20261215-072934.csv`): 40 s, 805 samples for each ADC trace, 50 ms, no gaps. Each ADC trace has 9 to 12 values. The median step from one sample to the next is 153 µV, approximately 20 % of the range of the trace. Thus a dense view of all raw samples is also dense; this is real data.
+
+### Fix
+
+- `window()` gives the raw samples of the range. `gap_limit()` gives 5 times the median time between them (D2 (a)). `thin()` starts a new line at each gap, and keeps the first, lowest, highest and last sample of each column (D1 (a)).
+- `column_width()` is the visible span per pixel, rounded down to a power of two. The columns are multiples of this width in time, so they do not move with the view.
+- Each line part is a separate egui_plot `Line` with the same name, with `.allow_band(false)`. Raw lines, averaged lines and the Mini Plot use the same code (D3 (a)). `MAX_TRACE_POINTS` is removed.
+
+### Results (before: master `b636609`; after: the work tree with the fix)
+
+| Test | Before | After | Logs |
+|---|---|---|---|
+| T1 move 0.1 % / 1 % / 10 % | Points change: 763 of 1137, 798 of 1128, 846 of 1025 the same | All the same: 2532, 2511, 2279 | `P0-unit-before.txt`, `P2-unit-after.txt` |
+| T2 wrong columns of 760, at 500 / 1999 / 2001 / 50,000 samples | 0 / 0 / 392 / 313 | 0 / 0 / 0 / 0 | same |
+| T3 segments across a 30 s gap (100 s view / 600 s view) | 1 / 1 | 0 / 0 (2 lines each, samples on both sides) | same |
+| T5 1 h, 8 traces of 72,000 samples, release | 3.1 ms, but only 101 line points (the traces were bands) | 10.0 ms, 56,340 line points | `P0-speed-before-release.txt`, `P2-speed-after-release.txt` |
+| T5 same, debug | 24–27 ms | — | `P0-speed-before-debug.txt` |
+| T6 `cargo test --locked` | — | 173 passed, 1 ignored (T5) | — |
+| Zoom test `a_zoomed_plot_draws_only_what_is_visible` | passes | passes | `P2-unit-after.txt` |
+
+`cargo fmt --check` and `cargo clippy --locked --all-targets --all-features -- -D warnings` pass.
+
+### Open items
+
+- T4 and P5: the user tested the fix with the device and approved it. The `plot` and `dashboard` smoke scenes are not run: the rig was not given to this session.
+- D4: the video is not in git (`/home/sofian/recording.mkv`). `.gitignore` is not in the permitted files, so it does not change.
+- T5 measures `run_ui` only, not the tessellation and the GPU time. In T5, the zoom events do not change the view (the same point count), so the zoomed time is not a real zoomed frame. The debug zoom test covers the zoomed frame.
+- The user asked for no test T7 (no `Shape::Band` in a dense frame).

@@ -1,3 +1,9 @@
+## Unreleased
+
+- Plot curves keep the same shape when you move the view, zoom or change the window size. A dense curve no longer changes into a filled band, and a gap in the samples no longer shows as a filled wedge. egui_plot 0.39 (in 0.3.8) changed dense lines into filled bands; DSHub now turns this off.
+- The Plot thins each trace in columns of at most one pixel, at fixed times. Each column keeps its first, lowest, highest and last sample, so the curve has the same top and bottom as all the samples. The curve no longer changes its look at 2000 samples.
+- A line stops at a gap in the samples: a time between two samples of more than 5 times the typical time of that trace. The Mini Plot widget uses the same thinning and gaps.
+
 ## [0.3.8] - 2026-12-14 - egui 0.38
 
 - Update to egui/eframe 0.38, egui_dock 0.23, egui_plot 0.39, egui-phosphor 0.15, jiff 1.1 and if-addrs 0.16, and to the latest compatible versions of the other dependencies. Rust 1.95 or newer is required.

@@ -1,0 +1,11 @@
+b636609
+work tree with the fix
+    Finished `release` profile [optimized] target(s) in 2m 46s
+
+running 1 test
+T5 1 h, 8 traces of 72000 samples: 10.047259ms for each frame, 163 shapes, 56340 line points
+T5 zoomed about 200 times: 10.000692ms for each frame, 182 shapes, 56341 line points
+test ui::tests::t5_a_plot_of_one_hour_draws_fast ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 173 filtered out; finished in 0.24s
+

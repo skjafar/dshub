@@ -1744,15 +1744,22 @@ impl Viewer<'_> {
         // or moved to. Only that range, with a margin, is drawn: a line far
         // outside the view still costs time, and a dashed line costs one
         // shape for each dash along all of its length.
-        let view = (!p.auto)
+        let visible = (!p.auto)
             .then(|| ui.ctx().data(|d| d.get_temp::<[f64; 2]>(range_id)))
-            .flatten()
-            .map(|[from, to]| {
-                let margin = (to - from) * 0.25;
-                [from - margin, to + margin]
-            });
+            .flatten();
+        let view = visible.map(|[from, to]| {
+            let margin = (to - from) * 0.25;
+            [from - margin, to + margin]
+        });
+        // Thinning columns of at most one pixel, at fixed times.
+        let column = column_width(
+            visible.map_or(span, |[from, to]| to - from),
+            ui.available_width(),
+        );
         let mut sources: Vec<StatSource> = vec![];
         let mut traces: Vec<(String, Vec<[f64; 2]>)> = vec![];
+        // For each trace, the index where each line after the first starts.
+        let mut breaks: Vec<Vec<usize>> = vec![];
         let mut drawn = 0;
         for s in self
             .series
@@ -1784,8 +1791,13 @@ impl Viewer<'_> {
                 colour: drawn,
                 faint: average.is_none() && p.trace_average.get(&s.id).is_some_and(|&n| n > 1),
             };
+            let raw = window(h, from, to);
+            let gap = gap_limit(&raw);
             if average.is_none() || p.show_raw {
-                let mut points = window(h, from, to, MAX_TRACE_POINTS);
+                let Drawn {
+                    mut points,
+                    breaks: lines,
+                } = thin(&raw, column, gap);
                 for point in &mut points {
                     point[1] = scaled(point[1], scaling);
                 }
@@ -1796,11 +1808,16 @@ impl Viewer<'_> {
                 };
                 sources.push(source(None));
                 traces.push((name, points));
+                breaks.push(lines);
             }
             if let Some(n) = average {
-                let points = thin(averaged(h, from, to, n, scaling), MAX_TRACE_POINTS);
+                let Drawn {
+                    points,
+                    breaks: lines,
+                } = thin(&averaged(h, from, to, n, scaling), column, gap);
                 sources.push(source(Some(n)));
                 traces.push((format!("{} · avg {n}", s.binding.name), points));
+                breaks.push(lines);
             }
             drawn += 1;
         }
@@ -2001,7 +2018,7 @@ impl Viewer<'_> {
                     })
                     .unwrap_or_default();
                 let dark = plot_ui.ctx().global_style().visuals.dark_mode;
-                for (source, (name, points)) in sources.iter().zip(traces) {
+                for ((source, (name, points)), breaks) in sources.iter().zip(traces).zip(breaks) {
                     // Theme colours, and dashes past the fourth trace, so
                     // traces are told apart without relying on hue alone. Raw
                     // samples behind an average are faint.
@@ -2013,12 +2030,24 @@ impl Viewer<'_> {
                     // length on the screen. Noisy data, or a zoomed view, can
                     // make that length enormous, and then the dashes are not
                     // visible: such a line is drawn solid.
-                    let short = || screen_length(plot_ui, &points) <= MAX_DASHED_LENGTH;
-                    let mut line = egui_plot::Line::new(name, points.clone()).color(colour);
-                    if dashed && !source.faint && short() {
-                        line = line.style(egui_plot::LineStyle::dashed_dense());
+                    let dashed = dashed
+                        && !source.faint
+                        && screen_length(plot_ui, &points) <= MAX_DASHED_LENGTH;
+                    // Each part between two gaps is a separate line, with the
+                    // same name, so the legend shows the trace once. egui_plot
+                    // must not change dense lines into filled bands: the
+                    // thinning above already keeps the top and the bottom of
+                    // each pixel column.
+                    let drawn = Drawn { points, breaks };
+                    for part in drawn.lines() {
+                        let mut line = egui_plot::Line::new(name.clone(), part.to_vec())
+                            .color(colour)
+                            .allow_band(false);
+                        if dashed {
+                            line = line.style(egui_plot::LineStyle::dashed_dense());
+                        }
+                        plot_ui.line(line);
                     }
-                    plot_ui.line(line);
                 }
                 (own, time, x, readout)
             })
@@ -2553,57 +2582,114 @@ fn nearest(points: &[[f64; 2]], x: f64) -> Option<[f64; 2]> {
         .min_by(|a, b| (a[0] - x).abs().total_cmp(&(b[0] - x).abs()))
 }
 
-pub(super) const MAX_TRACE_POINTS: usize = 2000;
-
 /// The samples of a time-sorted history within `from..=to`, and the sample
-/// on each side of it, thinned to at most
-/// `max` points. Thinning keeps each bucket's minimum and maximum, so spikes
-/// stay visible.
-pub(super) fn window(
-    h: &std::collections::VecDeque<[f64; 2]>,
-    from: f64,
-    to: f64,
-    max: usize,
-) -> Vec<[f64; 2]> {
-    // One sample before and one after the range, so that the line goes to
-    // the edges of the range.
+/// on each side of it, so that the line goes to the edges of the range.
+pub(super) fn window(h: &VecDeque<[f64; 2]>, from: f64, to: f64) -> Vec<[f64; 2]> {
     let start = h.partition_point(|p| p[0] < from).saturating_sub(1);
     let end = (h.partition_point(|p| p[0] <= to) + 1)
         .min(h.len())
         .max(start);
-    thin(h.range(start..end).copied().collect(), max)
+    h.range(start..end).copied().collect()
 }
-/// At most `max` + 2 of `points`: each bucket's minimum and maximum, so that
-/// spikes stay visible, and the first and last points.
-pub(super) fn thin(points: Vec<[f64; 2]>, max: usize) -> Vec<[f64; 2]> {
-    let n = points.len();
-    if n <= max {
-        return points;
+
+/// The time width of a thinning column for `span` seconds on `pixels`
+/// pixels: a power of two, not more than one pixel. The columns have fixed
+/// positions in time (multiples of this width), so they do not move when
+/// the view moves, and small changes of the span do not change them.
+pub(super) fn column_width(span: f64, pixels: f32) -> f64 {
+    let per_pixel = span / f64::from(pixels.max(1.));
+    if per_pixel.is_finite() && per_pixel > 0. {
+        per_pixel.log2().floor().exp2()
+    } else {
+        1.
     }
-    let bucket = n.div_ceil(max / 2);
-    let mut out = Vec::with_capacity(max + 2);
-    for chunk in points.chunks(bucket) {
-        let (mut lo, mut hi) = (0, 0);
-        for (i, p) in chunk.iter().enumerate() {
-            if p[1] < chunk[lo][1] {
-                lo = i;
+}
+
+/// The longest time between two samples that the line joins: 5 times the
+/// typical (median) time between the samples. A longer time is a gap, and
+/// the line stops there.
+pub(super) fn gap_limit(points: &[[f64; 2]]) -> f64 {
+    let mut steps: Vec<f64> = points.windows(2).map(|p| p[1][0] - p[0][0]).collect();
+    if steps.len() < 2 {
+        return f64::INFINITY;
+    }
+    let middle = steps.len() / 2;
+    let median = *steps.select_nth_unstable_by(middle, f64::total_cmp).1;
+    if median > 0. {
+        median * 5.
+    } else {
+        f64::INFINITY
+    }
+}
+
+/// A trace ready to draw: its points, and the index of the first point of
+/// each line after the first line.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(super) struct Drawn {
+    pub points: Vec<[f64; 2]>,
+    pub breaks: Vec<usize>,
+}
+impl Drawn {
+    /// The separate lines of the trace.
+    pub fn lines(&self) -> impl Iterator<Item = &[[f64; 2]]> {
+        let starts = std::iter::once(0).chain(self.breaks.iter().copied());
+        let ends = self
+            .breaks
+            .iter()
+            .copied()
+            .chain(std::iter::once(self.points.len()));
+        starts.zip(ends).map(|(a, b)| &self.points[a..b])
+    }
+}
+
+/// Time-sorted samples, prepared to draw: the line stops at each gap longer
+/// than `gap` seconds, and each column of `column` seconds keeps only its
+/// first, lowest, highest and last sample. The drawn line then has the same
+/// top and bottom in each column as a line through all the samples, and the
+/// columns do not move with the view.
+pub(super) fn thin(points: &[[f64; 2]], column: f64, gap: f64) -> Drawn {
+    let mut out = Drawn {
+        points: Vec::with_capacity(points.len().min(4096)),
+        breaks: vec![],
+    };
+    let mut i = 0;
+    while i < points.len() {
+        // One column of one line.
+        let cell = (points[i][0] / column).floor();
+        let mut end = i + 1;
+        while end < points.len()
+            && points[end][0] - points[end - 1][0] <= gap
+            && (points[end][0] / column).floor() == cell
+        {
+            end += 1;
+        }
+        let group = &points[i..end];
+        if group.len() <= 4 {
+            out.points.extend_from_slice(group);
+        } else {
+            let (mut lo, mut hi) = (0, 0);
+            for (k, p) in group.iter().enumerate() {
+                if p[1] < group[lo][1] {
+                    lo = k;
+                }
+                if p[1] > group[hi][1] {
+                    hi = k;
+                }
             }
-            if p[1] > chunk[hi][1] {
-                hi = i;
+            let mut keep = [0, lo.min(hi), lo.max(hi), group.len() - 1];
+            keep.sort_unstable();
+            let mut last = None;
+            for k in keep {
+                if last != Some(k) {
+                    out.points.push(group[k]);
+                    last = Some(k);
+                }
             }
         }
-        out.push(chunk[lo.min(hi)]);
-        if lo != hi {
-            out.push(chunk[lo.max(hi)]);
+        if end < points.len() && points[end][0] - points[end - 1][0] > gap {
+            out.breaks.push(out.points.len());
         }
-    }
-    // Keep the first and the last point, so that the line still goes to the
-    // edges of its range.
-    if out.first() != points.first() {
-        out.insert(0, points[0]);
-    }
-    if out.last() != points.last() {
-        out.push(points[n - 1]);
+        i = end;
     }
     out
 }

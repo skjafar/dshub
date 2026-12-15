@@ -1,0 +1,22 @@
+b636609
+work tree with the fix
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.31s
+
+running 5 tests
+test ui::tests::a_zoomed_plot_draws_only_what_is_visible ... ok
+test ui::tests::plot_windows_keep_extremes_when_thinned ... ok
+test ui::tests::t1_plot_points_stay_when_the_view_moves ... T1 move   0.1 %: 2532 points before, 2532 after, 2532 the same
+T1 move   1.0 %: 2511 points before, 2511 after, 2511 the same
+T1 move  10.0 %: 2279 points before, 2279 after, 2279 the same
+ok
+test ui::tests::t2_plot_columns_keep_the_top_and_bottom_of_all_samples ... T2    500 samples: 500 points drawn, 0 of 760 columns wrong
+T2   1999 samples: 1999 points drawn, 0 of 760 columns wrong
+T2   2001 samples: 2001 points drawn, 0 of 760 columns wrong
+T2  50000 samples: 2986 points drawn, 0 of 760 columns wrong
+ok
+test ui::tests::t3_plot_lines_break_at_a_gap ... T3 100 s, gap at 40 s: 2 lines, 0 segments across the gap, samples before: true, after: true
+T3 600 s, gap at 300 s: 2 lines, 0 segments across the gap, samples before: true, after: true
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 169 filtered out; finished in 5.38s
+
