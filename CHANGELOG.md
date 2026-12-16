@@ -1,4 +1,4 @@
-## Unreleased
+## [0.3.9] - 2026-12-16 - Stable Plot curves
 
 - Plot curves keep the same shape when you move the view, zoom or change the window size. A dense curve no longer changes into a filled band, and a gap in the samples no longer shows as a filled wedge. egui_plot 0.39 (in 0.3.8) changed dense lines into filled bands; DSHub now turns this off.
 - The Plot thins each trace in columns of at most one pixel, at fixed times. Each column keeps its first, lowest, highest and last sample, so the curve has the same top and bottom as all the samples. The curve no longer changes its look at 2000 samples.
