@@ -3052,3 +3052,64 @@ fn t5_a_plot_of_one_hour_draws_fast() {
         );
     }
 }
+
+#[test]
+fn hidden_traces_do_not_set_the_vertical_range() {
+    for follow in [true, false] {
+        let (mut h, entries, _) = stats_harness();
+        h.pane.auto = follow;
+        let plot = egui::Id::unique((&h.pane.id, "plot-chart"));
+        let y_range = |h: &Harness| {
+            let b = *egui_plot::PlotMemory::load(&h.ctx, plot).unwrap().bounds();
+            [b.min()[1], b.max()[1]]
+        };
+        h.frame(vec![]);
+        h.frame(vec![]);
+        // Trace 1 runs 0..49 and trace 2 100..149: both are in the range.
+        let [low, high] = y_range(&h);
+        assert!(low <= 0. && high >= 149., "both traces: {low}..{high}");
+        // Hide trace 2 in the legend.
+        let mut memory = egui_plot::PlotMemory::load(&h.ctx, plot).unwrap();
+        memory
+            .hidden_items
+            .insert(egui_plot::ItemId::new(&entries[1].name));
+        memory.store(&h.ctx, plot);
+        h.frame(vec![]);
+        h.frame(vec![]);
+        let [low, high] = y_range(&h);
+        assert!(
+            low <= 0. && (49. ..100.).contains(&high),
+            "follow {follow}: only trace 1: {low}..{high}"
+        );
+    }
+}
+
+#[test]
+fn showing_a_trace_after_all_were_hidden_fits_it() {
+    for follow in [true, false] {
+        let (mut h, entries, _) = stats_harness();
+        h.pane.auto = follow;
+        let plot = egui::Id::unique((&h.pane.id, "plot-chart"));
+        let y_range = |h: &Harness| {
+            let b = *egui_plot::PlotMemory::load(&h.ctx, plot).unwrap().bounds();
+            [b.min()[1], b.max()[1]]
+        };
+        let hide = |h: &mut Harness, names: &[&String]| {
+            let mut memory = egui_plot::PlotMemory::load(&h.ctx, plot).unwrap();
+            memory.hidden_items = names.iter().map(egui_plot::ItemId::new).collect();
+            memory.store(&h.ctx, plot);
+            h.frame(vec![]);
+            h.frame(vec![]);
+        };
+        h.frame(vec![]);
+        h.frame(vec![]);
+        hide(&mut h, &[&entries[0].name, &entries[1].name]);
+        // Show trace 2 (100..149) again.
+        hide(&mut h, &[&entries[0].name]);
+        let [low, high] = y_range(&h);
+        assert!(
+            low <= 100. && high >= 149. && low > 50.,
+            "follow {follow}: trace 2 fits: {low}..{high}"
+        );
+    }
+}

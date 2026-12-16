@@ -1896,7 +1896,31 @@ impl Viewer<'_> {
             .ctx()
             .data(|d| d.get_temp::<bool>(near_id))
             .unwrap_or(false);
+        // The traces hidden in the legend do not set the vertical range. A
+        // fixed plot id lets DSHub read them from the plot's memory.
+        let plot_id = egui::Id::unique((&p.id, "plot-chart"));
+        let hidden = egui_plot::PlotMemory::load(ui.ctx(), plot_id)
+            .map(|m| m.hidden_items)
+            .unwrap_or_default();
+        let shown: Vec<bool> = traces
+            .iter()
+            .map(|(name, _)| !hidden.contains(&egui_plot::ItemId::new(name)))
+            .collect();
+        // Hiding or showing a trace fits the vertical range to the visible
+        // traces again, also when the Plot does not follow the live data.
+        let hidden_key: Vec<u64> = {
+            let mut key: Vec<u64> = hidden.iter().map(|id| id.value()).collect();
+            key.sort_unstable();
+            key
+        };
+        let hidden_id = egui::Id::unique((&p.id, "hidden-traces"));
+        let hidden_changed = ui
+            .ctx()
+            .data_mut(|d| d.get_temp::<Vec<u64>>(hidden_id))
+            .is_some_and(|before| before != hidden_key);
+        ui.ctx().data_mut(|d| d.insert_temp(hidden_id, hidden_key));
         let mut plot = egui_plot::Plot::new((&p.id, "chart"))
+            .id(plot_id)
             .legend(egui_plot::Legend::default().position(egui_plot::Corner::LeftTop))
             .height((ui.available_height() - 8. - caption - table).max(100.))
             .x_axis_formatter(|mark, _| clock::short_time(mark.value * 1000.))
@@ -1968,29 +1992,39 @@ impl Viewer<'_> {
                 if !p.auto && span_changed && newest.is_finite() {
                     plot_ui.set_plot_bounds_x(newest - span..=newest);
                 }
+                let visible_traces: Vec<&[[f64; 2]]> = traces
+                    .iter()
+                    .zip(&shown)
+                    .filter(|(_, shown)| **shown)
+                    .map(|((_, points), _)| points.as_slice())
+                    .collect();
                 if p.auto && newest.is_finite() {
-                    // Follow the newest sample and fit Y to what is visible.
-                    let (mut low, mut high) = traces
-                        .iter()
-                        .flat_map(|(_, points)| points.iter().map(|p| p[1]))
-                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
-                            (lo.min(v), hi.max(v))
-                        });
-                    // A linked Plot keeps following with nothing to show yet.
-                    if !low.is_finite() {
-                        (low, high) = (0., 1.);
-                    }
-                    let pad = if high > low {
-                        (high - low) * 0.08
-                    } else if high != 0. {
-                        high.abs() * 0.1
-                    } else {
-                        1.
-                    };
+                    // Follow the newest sample and fit Y to the visible traces.
+                    let [low, high] = fit_range(&visible_traces, f64::NEG_INFINITY, f64::INFINITY);
                     plot_ui.set_plot_bounds(egui_plot::PlotBounds::from_min_max(
-                        [newest - span, low - pad],
-                        [newest, high + pad],
+                        [newest - span, low],
+                        [newest, high],
                     ));
+                } else if hidden_changed {
+                    // Not following: keep the time range, fit Y to the
+                    // visible traces in it.
+                    let bounds = plot_ui.plot_bounds();
+                    let (from, to) = (bounds.min()[0], bounds.max()[0]);
+                    let in_view = visible_traces
+                        .iter()
+                        .any(|t| t.iter().any(|p| (from..=to).contains(&p[0])));
+                    if in_view {
+                        let [low, high] = fit_range(&visible_traces, from, to);
+                        plot_ui.set_plot_bounds_y(low..=high);
+                    } else if newest.is_finite() {
+                        // With every trace hidden, the plot had no item and
+                        // lost its time range. Show the window again.
+                        let [low, high] = fit_range(&visible_traces, newest - span, newest);
+                        plot_ui.set_plot_bounds(egui_plot::PlotBounds::from_min_max(
+                            [newest - span, low],
+                            [newest, high],
+                        ));
+                    }
                 }
                 // Crosshair: each trace's sample nearest the pointer's time.
                 // It is painted over the plot afterwards, not added as a plot
@@ -3128,6 +3162,28 @@ pub(super) fn recent_spacing(h: &VecDeque<[f64; 2]>, now: f64) -> Option<f64> {
         .collect();
     gaps.sort_by(f64::total_cmp);
     Some(gaps[gaps.len() / 2])
+}
+/// The vertical range that shows the values of `traces` between the times
+/// `from` and `to`, with a margin of 8 %. 0 to 1 when there is no value.
+fn fit_range(traces: &[&[[f64; 2]]], from: f64, to: f64) -> [f64; 2] {
+    let (low, high) = traces
+        .iter()
+        .flat_map(|points| points.iter())
+        .filter(|p| (from..=to).contains(&p[0]))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
+            (lo.min(p[1]), hi.max(p[1]))
+        });
+    if !low.is_finite() {
+        return [0., 1.];
+    }
+    let pad = if high > low {
+        (high - low) * 0.08
+    } else if high != 0. {
+        high.abs() * 0.1
+    } else {
+        1.
+    };
+    [low - pad, high + pad]
 }
 /// The longest dashed line, in screen pixels: about 2000 dashes.
 const MAX_DASHED_LENGTH: f32 = 20_000.;

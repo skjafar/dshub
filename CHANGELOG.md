@@ -1,3 +1,7 @@
+## Unreleased
+
+- A trace that is hidden in the Plot legend no longer sets the vertical range. With Follow live on, the vertical axis fits the visible traces. With Follow live off, hiding or showing a trace fits the vertical axis to the visible traces in the current time range. When you show a trace again after all traces were hidden, the Plot shows its window again with the vertical axis fitted to that trace.
+
 ## [0.3.9] - 2026-12-16 - Stable Plot curves
 
 - Plot curves keep the same shape when you move the view, zoom or change the window size. A dense curve no longer changes into a filled band, and a gap in the samples no longer shows as a filled wedge. egui_plot 0.39 (in 0.3.8) changed dense lines into filled bands; DSHub now turns this off.
