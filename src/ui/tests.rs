@@ -2812,7 +2812,7 @@ fn a_dashboard_too_wide_for_its_pane_wraps_and_is_restored() {
     assert_eq!(kept, saved, "the saved layout is kept to put back");
 }
 
-// Stable Plot curves (spec `docs/specs/plot-stable-curves`): tests T1, T2,
+// Stable Plot curves (spec `docs/specs/Done/plot-stable-curves`): tests T1, T2,
 // T3 and T5.
 
 /// Random values that are the same in each run.

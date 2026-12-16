@@ -1,6 +1,6 @@
 # Spec: Stable Plot curves when you move and zoom
 
-**Status:** closed 2026-12-15. P0–P6 done. Open item: the `plot` and `dashboard` smoke scenes are not run (no rig).
+**Status:** done 2026-12-15. P0–P6 done. Merged into master as `1c6eadc`.
 
 How to use this spec: implement one target at a time. Tick a target only when its acceptance checks pass. Write the date and the commit next to it. Rule: present the plan to the user and get approval before any file change.
 
@@ -106,7 +106,7 @@ The curves in a Plot change their size and shape when the user moves the view or
 
 ### Open items
 
-- T4 and P5: the user tested the fix with the device and approved it. The `plot` and `dashboard` smoke scenes are not run: the rig was not given to this session.
+- T4 and P5: the user tested the fix with the device and approved it. The orchestrator ran the `plot` and `dashboard` smoke scenes on the branch before the merge (2026-12-15): both pass.
 - D4: the video is not in git (`/home/sofian/recording.mkv`). `.gitignore` is not in the permitted files, so it does not change.
 - T5 measures `run_ui` only, not the tessellation and the GPU time. In T5, the zoom events do not change the view (the same point count), so the zoomed time is not a real zoomed frame. The debug zoom test covers the zoomed frame.
 - The user asked for no test T7 (no `Shape::Band` in a dense frame).
