@@ -6,6 +6,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
+| [Daughter windows draw when the main window is hidden](daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
 | [Stable Plot curves](Done/plot-stable-curves/plot-stable-curves.md) | Done | 2026-12-15 | 2026-12-15 | No filled bands; curves stay the same when the view moves |
 
 ## Draft specs
@@ -17,6 +18,13 @@ None.
 None.
 
 ## Done specs
+
+- **Daughter windows draw when the main window is hidden (Done):** on Wayland, the daughters drew only in a frame of the main window, so a hidden main window stopped them. Each daughter is now a deferred viewport with its own frame, and the data intake runs in `App::logic`.
+  - Hyprland T1, shown daughter with the main window hidden: 0 → 23.4 frames/s.
+  - T3, main window hidden 150 s: one 25.7 s gap in each Plot trace and a full 20,000-event queue → no gap, largest drain 9 events.
+  - XWayland T2, main pass with a hidden daughter: 985 ms → 2.6 ms.
+  - Live CPU with the same window sizes: 25.1 % → 25.5 %. Pass time of all windows: +2 %. Idle: 0 % → 0 %.
+  - Regression smoke scenes, the emulator and conformance tests pass.
 
 - **Stable Plot curves (Done):** egui_plot 0.39 filled dense lines as bands, and the DSHub thinning moved with the view. The fix turns off the bands, thins in fixed pixel columns (first, lowest, highest, last sample) and breaks lines at gaps, also in the Mini Plot.
   - Points that stay the same when the view moves by 0.1 %, 1 %, 10 %: 763 of 1137, 798 of 1128, 846 of 1025 → all.

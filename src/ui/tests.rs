@@ -3113,3 +3113,162 @@ fn showing_a_trace_after_all_were_hidden_fits_it() {
         );
     }
 }
+
+/// Each window keeps the subscriptions of its last pass: the device data of
+/// a hidden window continues, and a closed window stops its data.
+#[test]
+fn subscriptions_merge_the_windows_and_a_hidden_window_keeps_its_set() {
+    let mut session = Session::new();
+    let profile = default_profiles().remove(1);
+    let entries = profile.entries(Space::Register);
+    let main = Binding::new(Space::Register, &entries[0]);
+    let daughter = Binding::new(Space::Register, &entries[1]);
+    let pass = |session: &mut Session, window: &str, binding: Option<&Binding>| {
+        session.begin_pass();
+        if let Some(b) = binding {
+            session.interest(b, &profile, 100);
+        }
+        session.end_pass(window);
+        session.sync();
+    };
+    let addresses =
+        |session: &Session| -> Vec<u16> { session.last_interests.iter().map(|i| i.1).collect() };
+    pass(&mut session, "main", Some(&main));
+    pass(&mut session, "daughter", Some(&daughter));
+    assert_eq!(addresses(&session), vec![main.address, daughter.address]);
+    // The daughter is hidden: only the main window makes passes.
+    pass(&mut session, "main", Some(&main));
+    pass(&mut session, "main", Some(&main));
+    assert_eq!(addresses(&session), vec![main.address, daughter.address]);
+    // The main window is hidden: only the daughter makes passes.
+    pass(&mut session, "daughter", Some(&daughter));
+    assert_eq!(addresses(&session), vec![main.address, daughter.address]);
+    // The daughter closes.
+    session.retain_windows(|w| w == "main");
+    session.sync();
+    assert_eq!(addresses(&session), vec![main.address]);
+}
+
+/// A pass of one window does not drop a Plot history that only another
+/// window keeps (for example a MiniPlot in a daughter dashboard).
+#[test]
+fn a_pass_of_one_window_keeps_the_histories_of_the_others() {
+    let mut session = Session::new();
+    let profile = default_profiles().remove(1);
+    let entries = profile.entries(Space::Register);
+    let main = Binding::new(Space::Register, &entries[0]);
+    let daughter = Binding::new(Space::Register, &entries[1]);
+    let pass = |session: &mut Session, window: &str, binding: &Binding| {
+        session.begin_pass();
+        session.want_history(binding);
+        session.end_pass(window);
+        session.sync();
+    };
+    pass(&mut session, "main", &main);
+    pass(&mut session, "daughter", &daughter);
+    for b in [&main, &daughter] {
+        session
+            .histories
+            .insert((b.space, b.address), [[0., 1.]].into());
+    }
+    // The main window is hidden: only the daughter makes passes.
+    pass(&mut session, "daughter", &daughter);
+    assert_eq!(session.histories.len(), 2);
+    // The daughter is hidden: only the main window makes passes.
+    pass(&mut session, "main", &main);
+    assert_eq!(session.histories.len(), 2);
+    session.retain_windows(|w| w == "main");
+    session.sync();
+    assert_eq!(
+        session.histories.keys().collect::<Vec<_>>(),
+        vec![&(main.space, main.address)]
+    );
+}
+
+/// The pane requests of a daughter window apply in its own frame, with no
+/// pass of the main window.
+#[test]
+fn pane_requests_of_a_daughter_apply_with_no_main_pass() {
+    let mut saved = Saved::default();
+    let main_tabs = saved.dock.iter_all_tabs().count();
+    let plot = Pane::new(PaneKind::Plot);
+    let log = Pane::new(PaneKind::Log);
+    saved.windows.push(NativeWindow {
+        id: "daughter".into(),
+        title: "Monitor".into(),
+        dock: DockState::new(vec![plot.clone(), log.clone()]),
+        position: None,
+        size: [900., 600.],
+    });
+    // Drag the Plot to the main window.
+    let closed = apply_pass(
+        &mut saved,
+        vec![PaneMove {
+            source: "daughter".into(),
+            target: Some("main".into()),
+            pane: plot,
+        }],
+        vec![],
+        vec![],
+    );
+    assert!(!closed);
+    assert_eq!(saved.dock.iter_all_tabs().count(), main_tabs + 1);
+    // Drag the last pane to a new window: the empty daughter closes.
+    let closed = apply_pass(
+        &mut saved,
+        vec![PaneMove {
+            source: "daughter".into(),
+            target: None,
+            pane: log,
+        }],
+        vec![],
+        vec![],
+    );
+    assert!(closed);
+    assert_eq!(saved.windows.len(), 1);
+    assert_ne!(saved.windows[0].id, "daughter");
+    // Close the new window: its pane returns to the main window.
+    let id = saved.windows[0].id.clone();
+    apply_pass(&mut saved, vec![], vec![], vec![id]);
+    assert!(saved.windows.is_empty());
+    assert_eq!(saved.dock.iter_all_tabs().count(), main_tabs + 2);
+}
+
+/// egui removes a viewport only at the end of a pass of its parent. A
+/// daughter that closes while the main window gets no frame registers
+/// itself as its own child, so its next pass removes it.
+#[test]
+fn a_closed_daughter_removes_itself_with_no_main_pass() {
+    fn daughter_left(self_register: bool) -> bool {
+        let ctx = egui::Context::default();
+        // As in eframe: each viewport is a native window.
+        ctx.set_embed_viewports(false);
+        let daughter = egui::ViewportId::from_hash_of("daughter");
+        let register = |ctx: &egui::Context| {
+            ctx.show_viewport_deferred(daughter, egui::ViewportBuilder::default(), |_, _| {});
+        };
+        let pass = |viewport: egui::ViewportId, f: &dyn Fn(&egui::Context)| {
+            let mut input = egui::RawInput {
+                viewport_id: viewport,
+                ..Default::default()
+            };
+            input.viewports.insert(viewport, Default::default());
+            let mut output = ctx.run_ui(input, |ui| f(ui.ctx()));
+            output.textures_delta.clear();
+            output.viewport_output
+        };
+        // The main window registers the daughter, then gets no more frames.
+        pass(egui::ViewportId::ROOT, &register);
+        // The daughter closes in this frame.
+        pass(daughter, &|ctx| {
+            if self_register {
+                register(ctx);
+            }
+        });
+        // Its next frame does not register it.
+        let output = pass(daughter, &|_| {});
+        output.contains_key(&daughter)
+    }
+    assert!(!daughter_left(true), "the daughter removes itself");
+    assert!(daughter_left(false), "with no self-registration it stays");
+}

@@ -20,6 +20,6 @@ fn main() -> eframe::Result<()> {
                 ),
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(dshub::ui::Desktop::new(cc)))),
+        Box::new(|cc| Ok(Box::new(dshub::ui::App::new(cc)))),
     )
 }

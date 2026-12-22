@@ -1,5 +1,8 @@
 ## Unreleased
 
+- A separate window now draws live data while the main window is hidden, for example on a workspace that is not shown or behind a full-screen window. Each window now has its own frames. Before, all windows stopped on Wayland compositors such as Hyprland.
+- The data intake continues while all windows are hidden. A Plot has no gap when its window is shown again, and the event queue no longer fills.
+- When you close a separate window, it closes at once, also while the main window is hidden.
 - A trace that is hidden in the Plot legend no longer sets the vertical range. With Follow live on, the vertical axis fits the visible traces. With Follow live off, hiding or showing a trace fits the vertical axis to the visible traces in the current time range. When you show a trace again after all traces were hidden, the Plot shows its window again with the vertical axis fitted to that trace.
 
 ## [0.3.9] - 2026-12-16 - Stable Plot curves

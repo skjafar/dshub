@@ -142,10 +142,16 @@ pub struct Session {
     /// The dashboard turns it into an Undo toast once it knows its identity.
     pub removed_widget: Option<(Option<String>, usize, Widget)>,
     pub selection: Option<(Space, Entry)>,
+    /// The subscriptions that the current pass of a window asks for.
     pub interests: BTreeSet<(Space, u16, String, u64)>,
+    /// The subscriptions of the last pass of each window. A hidden window
+    /// keeps its set, so its Plots have no gap when it is shown again.
+    window_interests: BTreeMap<String, BTreeSet<(Space, u16, String, u64)>>,
+    /// The Plot histories that the last pass of each window asked for.
+    window_histories: BTreeMap<String, BTreeMap<(Space, u16), String>>,
     pub last_interests: BTreeSet<(Space, u16, String, u64)>,
     /// Addresses whose history a visible plot wants this frame.
-    history_wanted: BTreeMap<(Space, u16), String>,
+    pub(super) history_wanted: BTreeMap<(Space, u16), String>,
     /// Last frame's `history_wanted`, which incoming readings are recorded for.
     history_keys: BTreeMap<(Space, u16), String>,
     pub command_responses: BTreeMap<u16, CommandResponse>,
@@ -246,6 +252,8 @@ impl Session {
             removed_widget: None,
             selection: None,
             interests: BTreeSet::new(),
+            window_interests: BTreeMap::new(),
+            window_histories: BTreeMap::new(),
             last_interests: BTreeSet::new(),
             history_wanted: BTreeMap::new(),
             history_keys: BTreeMap::new(),
@@ -537,14 +545,38 @@ impl Session {
             .entry((b.space, b.address))
             .or_insert_with(|| b.name.clone());
     }
-    /// Ends a frame: sends changed subscriptions and drops histories nothing plots.
+    /// Starts the pass of a window: its subscriptions are collected again.
+    pub fn begin_pass(&mut self) {
+        self.interests.clear();
+    }
+    /// Ends the pass of `window`: keeps the subscriptions and the histories
+    /// that it asked for until its next pass.
+    pub fn end_pass(&mut self, window: &str) {
+        let set = std::mem::take(&mut self.interests);
+        self.window_interests.insert(window.to_string(), set);
+        let histories = std::mem::take(&mut self.history_wanted);
+        self.window_histories.insert(window.to_string(), histories);
+    }
+    /// Forgets the subscriptions of the windows that `keep` rejects.
+    pub fn retain_windows(&mut self, keep: impl Fn(&str) -> bool) {
+        self.window_interests.retain(|window, _| keep(window));
+        self.window_histories.retain(|window, _| keep(window));
+    }
+    /// Ends a frame: sends changed subscriptions and drops histories that no
+    /// window plots. Each window keeps the sets of its last pass.
     pub fn sync(&mut self) {
         self.flush_notice();
-        if self.interests != self.last_interests {
-            self.send(Action::Subscriptions(self.interests.clone()));
-            self.last_interests = self.interests.clone();
+        let wanted: BTreeSet<_> = self.window_interests.values().flatten().cloned().collect();
+        if wanted != self.last_interests {
+            self.send(Action::Subscriptions(wanted.clone()));
+            self.last_interests = wanted;
         }
-        let wanted = std::mem::take(&mut self.history_wanted);
+        let mut wanted = std::mem::take(&mut self.history_wanted);
+        for histories in self.window_histories.values() {
+            for (key, name) in histories {
+                wanted.entry(*key).or_insert_with(|| name.clone());
+            }
+        }
         if wanted.len() != self.history_keys.len() || !wanted.keys().eq(self.history_keys.keys()) {
             self.log_plot_changes(&wanted);
         }
@@ -723,10 +755,13 @@ impl Session {
             self.send(a);
         }
     }
-    pub fn drain(&mut self, p: &Profile, prefs: &Preferences) {
+    /// Takes the backend events; returns how many there were.
+    pub fn drain(&mut self, p: &Profile, prefs: &Preferences) -> usize {
         self.flush_notice();
         self.control_when_connected();
-        for event in self.app.drain() {
+        let events = self.app.drain();
+        let drained = events.len();
+        for event in events {
             match event {
                 Event::DeviceDiscovered(d) => {
                     if !self.devices.iter().any(|x| x.ip_address == d.ip_address) {
@@ -842,6 +877,7 @@ impl Session {
         }
         let mut imports = self.imports.lock().unwrap_or_else(|e| e.into_inner());
         self.received_imports.append(&mut imports);
+        drained
     }
     /// Starts or stops recording readings to a file.
     pub fn toggle_recording(&mut self) {

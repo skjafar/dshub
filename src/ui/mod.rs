@@ -536,6 +536,29 @@ pub struct Desktop {
     link: LinkView,
     /// A Profile chosen while a device is connected, awaiting confirmation.
     pending_profile: Option<String>,
+    /// The lock that the deferred daughter windows use to reach the `Desktop`.
+    shared: Option<std::sync::Weak<std::sync::Mutex<Desktop>>>,
+    /// The daughter viewports that new data must repaint.
+    live_viewports: std::sync::Arc<std::sync::Mutex<Vec<egui::ViewportId>>>,
+    /// The time of the last pass of the main window.
+    last_main_pass: Option<std::time::Instant>,
+    /// A pass moved, added or closed a pane or a window after the last
+    /// `plot_wants`, so the Plot subscriptions must be found again.
+    layout_changed: bool,
+    /// The events that `logic` drained before this main pass (test probe).
+    #[cfg(feature = "native-smoke")]
+    drained: usize,
+}
+/// While the main window made a pass in this time, a daughter window uses
+/// the Plot subscriptions of that pass and does not find them again.
+const MAIN_PASS_FRESH: std::time::Duration = std::time::Duration::from_millis(250);
+/// The requests that the passes of the windows collect, applied at the end of a pass.
+#[derive(Default)]
+struct PassWork {
+    moved: Vec<PaneMove>,
+    added: Vec<PaneRequest>,
+    closed: Vec<String>,
+    touched: bool,
 }
 /// What the status bar shows about the link, sampled once a second.
 #[derive(Default)]
@@ -715,6 +738,12 @@ impl Desktop {
             touched: true,
             link: LinkView::default(),
             pending_profile: None,
+            shared: None,
+            live_viewports: Default::default(),
+            last_main_pass: None,
+            layout_changed: false,
+            #[cfg(feature = "native-smoke")]
+            drained: 0,
         };
         if app.saved.profiles.is_empty() {
             app.saved.profiles = default_profiles();
@@ -728,9 +757,13 @@ impl Desktop {
         // the device's request rate, far beyond what anyone can read. Input
         // still repaints at once.
         let ctx = cc.egui_ctx.clone();
-        app.session
-            .app
-            .set_notifier(move || ctx.request_repaint_after(DATA_REPAINT));
+        let viewports = app.live_viewports.clone();
+        app.session.app.set_notifier(move || {
+            ctx.request_repaint_after_for(DATA_REPAINT, egui::ViewportId::ROOT);
+            for viewport in viewports.lock().unwrap_or_else(|e| e.into_inner()).iter() {
+                ctx.request_repaint_after_for(DATA_REPAINT, *viewport);
+            }
+        });
         app.session.send(Action::LogSettings(
             app.saved.preferences.log_settings.clone(),
         ));
@@ -2067,10 +2100,117 @@ fn confirm_modal(ctx: &egui::Context, session: &mut Session) {
         session.confirm = None;
     }
 }
+/// Applies the pane requests of a window pass to the layout: closed
+/// windows, added and moved panes. A daughter window that has no panes
+/// closes. Returns whether such a daughter window closed.
+fn apply_pass(
+    saved: &mut Saved,
+    moved: Vec<PaneMove>,
+    added: Vec<PaneRequest>,
+    closed: Vec<String>,
+) -> bool {
+    for id in closed {
+        if let Some(i) = saved.windows.iter().position(|w| w.id == id) {
+            let window = saved.windows.remove(i);
+            for (_, p) in window.dock.iter_all_tabs() {
+                saved.dock.push_to_focused_leaf(p.clone());
+            }
+        }
+    }
+    for request in added {
+        match request {
+            PaneRequest::Open(pane) => saved.dock.push_to_focused_leaf(*pane),
+            PaneRequest::Plot(id) => {
+                let pane = saved
+                    .dock
+                    .iter_all_tabs()
+                    .find(|(_, p)| p.kind == PaneKind::Plot)
+                    .map(|(_, p)| p.clone());
+                if let Some(pane) = pane {
+                    if let Some((_, existing)) = saved
+                        .dock
+                        .iter_all_tabs_mut()
+                        .find(|(_, p)| p.id == pane.id)
+                    {
+                        if !existing.plot_series.contains(&id) {
+                            existing.plot_series.push(id);
+                        }
+                    }
+                    if let Some(index) = saved.dock.find_tab(&pane) {
+                        saved.dock.set_active_tab(index).ok();
+                    }
+                } else {
+                    let mut pane = Pane::new(PaneKind::Plot);
+                    pane.plot_series.push(id);
+                    saved.dock.push_to_focused_leaf(pane);
+                }
+            }
+        }
+    }
+    for request in moved {
+        let dock = if request.source == "main" {
+            Some(&mut saved.dock)
+        } else {
+            saved
+                .windows
+                .iter_mut()
+                .find(|w| w.id == request.source)
+                .map(|w| &mut w.dock)
+        };
+        let pane = dock.and_then(|dock| {
+            dock.find_tab(&request.pane)
+                .and_then(|index| dock.remove_tab(index))
+        });
+        let Some(pane) = pane else {
+            continue;
+        };
+        match request.target.as_deref() {
+            Some("main") => saved.dock.push_to_focused_leaf(pane),
+            Some(target) => {
+                if let Some(window) = saved.windows.iter_mut().find(|w| w.id == target) {
+                    window.dock.push_to_focused_leaf(pane);
+                } else {
+                    saved.dock.push_to_focused_leaf(pane);
+                }
+            }
+            None => saved.windows.push(NativeWindow {
+                id: unique_id(),
+                title: pane.kind.title().into(),
+                dock: DockState::new(vec![pane]),
+                position: None,
+                size: default_window_size(),
+            }),
+        }
+    }
+    // A daughter whose last pane was closed or moved away closes itself.
+    let before = saved.windows.len();
+    saved
+        .windows
+        .retain(|w| w.dock.iter_all_tabs().next().is_some());
+    saved.windows.len() != before
+}
 impl eframe::App for Desktop {
+    fn logic(&mut self, _ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // The data intake runs here, so it continues while the main window
+        // gets no frame (eframe then runs only `logic`).
+        let drained = self.intake();
+        #[cfg(feature = "native-smoke")]
+        {
+            self.drained = drained;
+            smoke::probe::frame("logic", smoke::probe::now(), drained, 0.);
+        }
+        let _ = drained;
+    }
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = &ui.ctx().clone();
+        #[cfg(feature = "native-smoke")]
+        let pass_started = smoke::probe::now();
         self.frame_count += 1;
+        // A `/` or Ctrl+S of the last main pass applies until this pass. The
+        // daughter windows draw in their own frames, after the main pass.
+        // `/` with no search field in view does nothing.
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(FOCUS_SEARCH)));
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(SAVE_REQUEST)));
         if let Ok(path) = std::env::var("DSHUB_SCREENSHOT") {
             let after = std::env::var("DSHUB_SCREENSHOT_AFTER_FRAMES")
                 .ok()
@@ -2137,10 +2277,8 @@ impl eframe::App for Desktop {
                 name: c.device_name.clone(),
             });
         }
-        let i = self.profile_index();
-        self.session
-            .drain(&self.saved.profiles[i], &self.saved.preferences);
-        self.session.interests.clear();
+        // `App::logic` drained the backend events before this pass.
+        self.session.begin_pass();
         // Interface scale: the preference drives egui's zoom, and a zoom made
         // with Ctrl +/− is kept as the preference.
         let scale = self.saved.preferences.scale.clamp(0.5, 3.);
@@ -2228,265 +2366,44 @@ impl eframe::App for Desktop {
             self.session.selection = None;
             self.session.confirm = None;
         }
-        let i = self.profile_index();
-        let destinations: Vec<_> = std::iter::once(("main".to_string(), "Main Window".to_string()))
-            .chain(
-                self.saved
-                    .windows
-                    .iter()
-                    .map(|w| (w.id.clone(), w.title.clone())),
-            )
-            .collect();
-        let mut moved = vec![];
-        let mut added = vec![];
-        let profile = &mut self.saved.profiles[i];
-        let prefs = &self.saved.preferences;
-        let series = &mut self.saved.series;
-        let wanted = self
-            .saved
-            .dock
-            .iter_all_tabs()
-            .chain(
-                self.saved
-                    .windows
-                    .iter()
-                    .flat_map(|w| w.dock.iter_all_tabs()),
-            )
-            .filter(|(_, p)| p.kind == PaneKind::Plot)
-            .flat_map(|(_, p)| {
-                let ms = if p.plot_poll_ms > 0 {
-                    p.plot_poll_ms
-                } else {
-                    prefs.plot_poll_ms
-                };
-                p.plot_series.iter().map(move |id| (id.clone(), ms))
-            })
-            .fold(
-                std::collections::HashMap::<String, u64>::new(),
-                |mut rates, (id, ms)| {
-                    // A trace in several Plots is sampled as fast as the
-                    // fastest of them asks.
-                    let rate = rates.entry(id).or_insert(ms);
-                    *rate = (*rate).min(ms);
-                    rates
-                },
-            );
-        // A trace belongs to the Plots that show it; one no Plot shows is
-        // dropped. Workspaces keep their own copy of the trace list.
-        series.retain(|s| wanted.contains_key(&s.id));
-        // Keep as much history as the longest Plot window shows, with a
-        // little room for the view to move.
-        let longest = self
-            .saved
-            .dock
-            .iter_all_tabs()
-            .chain(
-                self.saved
-                    .windows
-                    .iter()
-                    .flat_map(|w| w.dock.iter_all_tabs()),
-            )
-            .filter(|(_, p)| p.kind == PaneKind::Plot)
-            .map(|(_, p)| {
-                if p.plot_span > 0. {
-                    p.plot_span
-                } else {
-                    prefs.time_span
-                }
-            })
-            .fold(0., f64::max);
-        self.session.keep_seconds = longest * 1.1;
-        for s in series.iter() {
-            self.session.interest(&s.binding, profile, wanted[&s.id]);
-            self.session.want_history(&s.binding);
-        }
-        egui::CentralPanel::default().show(ui, |ui| {
-            let mut viewer = panes::Viewer {
-                session: &mut self.session,
-                profile,
-                prefs,
+        self.plot_wants();
+        let destinations = self.destinations();
+        let mut work = PassWork::default();
+        {
+            let i = self.profile_index();
+            let Saved {
+                profiles,
+                preferences,
                 series,
-                moved: &mut moved,
-                added: &mut added,
-                window_id: "main",
-                destinations: &destinations,
-            };
-            draw_dock(ui, &mut self.saved.dock, "main-dock", &mut viewer);
-        });
+                dock,
+                ..
+            } = &mut self.saved;
+            egui::CentralPanel::default().show(ui, |ui| {
+                let mut viewer = panes::Viewer {
+                    session: &mut self.session,
+                    profile: &mut profiles[i],
+                    prefs: preferences,
+                    series,
+                    moved: &mut work.moved,
+                    added: &mut work.added,
+                    window_id: "main",
+                    destinations: &destinations,
+                };
+                draw_dock(ui, dock, "main-dock", &mut viewer);
+            });
+        }
         confirm_modal(ctx, &mut self.session);
-        let mut closed = vec![];
-        let mut touched = false;
+        self.session.end_pass("main");
         // Window titles name the device and Profile, so several windows
         // stay identifiable in the task switcher.
-        let context = match &self.session.connection {
-            Some(c) => format!(
-                "{} · {}",
-                c.device_name.clone().unwrap_or_else(|| c.ip.clone()),
-                profile.name
-            ),
-            None => profile.name.clone(),
-        };
+        let context = self.title_context();
         let main_title = format!("DSHub — {context}");
         if ctx.input(|i| i.viewport().title.as_deref() != Some(main_title.as_str())) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(main_title));
         }
-        let root = ctx.input(|i| i.viewport().outer_rect);
-        let root_monitor = ctx.input(|i| i.viewport().monitor_size.is_some());
-        for (wi, window) in self.saved.windows.iter_mut().enumerate() {
-            let id = egui::ViewportId::from_hash_of(&window.id);
-            let title = format!("DSHub · {} — {context}", window.title);
-            let mut builder = egui::ViewportBuilder::default()
-                .with_title(title.clone())
-                .with_inner_size(window.size);
-            if let Some(position) = window.position {
-                builder = builder.with_position(position);
-            }
-            ctx.show_viewport_immediate(id, builder, |viewport_ui, _class| {
-                let ctx = &viewport_ui.ctx().clone();
-                if ctx.input(|i| i.viewport().title.as_deref() != Some(title.as_str())) {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
-                }
-                // A window restored onto a monitor that is gone reports no
-                // current monitor; bring it next to the main window. Checked
-                // once per window, and only where the platform reports
-                // monitors at all (the main window has one).
-                let checked = egui::Id::unique(("monitor-checked", &window.id));
-                let placed = ctx.input(|i| i.viewport().outer_rect.is_some());
-                if placed && !ctx.data(|d| d.get_temp::<bool>(checked).unwrap_or(false)) {
-                    ctx.data_mut(|d| d.insert_temp(checked, true));
-                    let lost = ctx.input(|i| i.viewport().monitor_size.is_none());
-                    if let Some(root) = root.filter(|_| lost && root_monitor) {
-                        let position = root.min + egui::vec2(40., 40.);
-                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
-                        window.position = Some([position.x, position.y]);
-                    }
-                }
-                panes::save_plot_shots(ctx, &self.session);
-                let geometry = (window.size, window.position);
-                ctx.input(|i| {
-                    if let Some(rect) = i.viewport().inner_rect {
-                        window.size = [rect.width(), rect.height()];
-                    }
-                    if let Some(rect) = i.viewport().outer_rect {
-                        window.position = Some([rect.min.x, rect.min.y]);
-                    }
-                });
-                touched |= edited(ctx) || geometry != (window.size, window.position);
-                if ctx.input(|i| i.viewport().close_requested()) {
-                    closed.push(wi);
-                }
-                // A torn-off window has no top bar of its own, so it shows
-                // the shared device state in a strip of its own.
-                egui::Panel::top(egui::Id::unique(("window-state", &window.id)))
-                    .frame(
-                        egui::Frame::new()
-                            .fill(theme::of(viewport_ui).surface)
-                            .inner_margin(egui::Margin::symmetric(10, 4)),
-                    )
-                    .show(viewport_ui, |ui| {
-                        if device_strip(ui, &self.session) {
-                            added.push(PaneRequest::Open(Box::new(Pane::new(PaneKind::Log))));
-                        }
-                    });
-                egui::CentralPanel::default().show(viewport_ui, |ui| {
-                    let mut viewer = panes::Viewer {
-                        session: &mut self.session,
-                        profile,
-                        prefs,
-                        series,
-                        moved: &mut moved,
-                        added: &mut added,
-                        window_id: &window.id,
-                        destinations: &destinations,
-                    };
-                    draw_dock(ui, &mut window.dock, &window.id, &mut viewer);
-                });
-                confirm_modal(ctx, &mut self.session);
-            });
-        }
-        self.touched |= touched || !closed.is_empty();
-        // `/` with no search field in view does nothing.
-        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(FOCUS_SEARCH)));
-        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(SAVE_REQUEST)));
-        for i in closed.into_iter().rev() {
-            let window = self.saved.windows.remove(i);
-            for (_, p) in window.dock.iter_all_tabs() {
-                self.saved.dock.push_to_focused_leaf(p.clone());
-            }
-        }
-        for request in added {
-            match request {
-                PaneRequest::Open(pane) => self.saved.dock.push_to_focused_leaf(*pane),
-                PaneRequest::Plot(id) => {
-                    let pane = self
-                        .saved
-                        .dock
-                        .iter_all_tabs()
-                        .find(|(_, p)| p.kind == PaneKind::Plot)
-                        .map(|(_, p)| p.clone());
-                    if let Some(pane) = pane {
-                        if let Some((_, existing)) = self
-                            .saved
-                            .dock
-                            .iter_all_tabs_mut()
-                            .find(|(_, p)| p.id == pane.id)
-                        {
-                            if !existing.plot_series.contains(&id) {
-                                existing.plot_series.push(id);
-                            }
-                        }
-                        if let Some(index) = self.saved.dock.find_tab(&pane) {
-                            self.saved.dock.set_active_tab(index).ok();
-                        }
-                    } else {
-                        let mut pane = Pane::new(PaneKind::Plot);
-                        pane.plot_series.push(id);
-                        self.saved.dock.push_to_focused_leaf(pane);
-                    }
-                }
-            }
-        }
-        for request in moved {
-            let dock = if request.source == "main" {
-                Some(&mut self.saved.dock)
-            } else {
-                self.saved
-                    .windows
-                    .iter_mut()
-                    .find(|w| w.id == request.source)
-                    .map(|w| &mut w.dock)
-            };
-            let pane = dock.and_then(|dock| {
-                dock.find_tab(&request.pane)
-                    .and_then(|index| dock.remove_tab(index))
-            });
-            let Some(pane) = pane else {
-                continue;
-            };
-            match request.target.as_deref() {
-                Some("main") => self.saved.dock.push_to_focused_leaf(pane),
-                Some(target) => {
-                    if let Some(window) = self.saved.windows.iter_mut().find(|w| w.id == target) {
-                        window.dock.push_to_focused_leaf(pane);
-                    } else {
-                        self.saved.dock.push_to_focused_leaf(pane);
-                    }
-                }
-                None => self.saved.windows.push(NativeWindow {
-                    id: unique_id(),
-                    title: pane.kind.title().into(),
-                    dock: DockState::new(vec![pane]),
-                    position: None,
-                    size: default_window_size(),
-                }),
-            }
-        }
-        // A daughter whose last pane was closed or moved away closes itself.
-        let before = self.saved.windows.len();
-        self.saved
-            .windows
-            .retain(|w| w.dock.iter_all_tabs().next().is_some());
-        self.touched |= self.saved.windows.len() != before;
+        self.last_main_pass = Some(std::time::Instant::now());
+        self.finish_pass(work);
+        self.show_daughters(ctx, &context);
         self.session.sync();
         // After sync, so notices raised anywhere this frame show immediately.
         toasts::show(ctx, &mut self.session);
@@ -2497,6 +2414,13 @@ impl eframe::App for Desktop {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         } else if self.session.connected() || self.session.awaiting_outcome() {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        }
+        #[cfg(feature = "native-smoke")]
+        {
+            let newest = smoke::probe::newest(&self.session, &self.saved.series, &self.saved.dock);
+            let drained = std::mem::take(&mut self.drained);
+            smoke::probe::frame("main", pass_started, drained, newest);
+            smoke::probe::dump(&self.session);
         }
     }
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2529,6 +2453,346 @@ impl eframe::App for Desktop {
     }
     fn auto_save_interval(&self) -> std::time::Duration {
         std::time::Duration::from_secs(5)
+    }
+}
+impl Desktop {
+    /// Takes the backend events; returns how many there were.
+    fn intake(&mut self) -> usize {
+        let i = self.profile_index();
+        self.session
+            .drain(&self.saved.profiles[i], &self.saved.preferences)
+    }
+    /// The windows that a pane can move to.
+    fn destinations(&self) -> Vec<(String, String)> {
+        std::iter::once(("main".to_string(), "Main Window".to_string()))
+            .chain(
+                self.saved
+                    .windows
+                    .iter()
+                    .map(|w| (w.id.clone(), w.title.clone())),
+            )
+            .collect()
+    }
+    /// The device and Profile names for the window titles.
+    fn title_context(&self) -> String {
+        let profile = &self.saved.profiles[self.profile_index()];
+        match &self.session.connection {
+            Some(c) => format!(
+                "{} · {}",
+                c.device_name.clone().unwrap_or_else(|| c.ip.clone()),
+                profile.name
+            ),
+            None => profile.name.clone(),
+        }
+    }
+    /// Subscribes the Plot traces of all windows and keeps their histories.
+    fn plot_wants(&mut self) {
+        self.layout_changed = false;
+        let outer = std::mem::take(&mut self.session.interests);
+        let outer_histories = std::mem::take(&mut self.session.history_wanted);
+        let i = self.profile_index();
+        let Saved {
+            profiles,
+            preferences: prefs,
+            series,
+            dock,
+            windows,
+            ..
+        } = &mut self.saved;
+        let plots = || {
+            dock.iter_all_tabs()
+                .chain(windows.iter().flat_map(|w| w.dock.iter_all_tabs()))
+                .filter(|(_, p)| p.kind == PaneKind::Plot)
+        };
+        let wanted = plots()
+            .flat_map(|(_, p)| {
+                let ms = if p.plot_poll_ms > 0 {
+                    p.plot_poll_ms
+                } else {
+                    prefs.plot_poll_ms
+                };
+                p.plot_series.iter().map(move |id| (id.clone(), ms))
+            })
+            .fold(
+                std::collections::HashMap::<String, u64>::new(),
+                |mut rates, (id, ms)| {
+                    // A trace in several Plots is sampled as fast as the
+                    // fastest of them asks.
+                    let rate = rates.entry(id).or_insert(ms);
+                    *rate = (*rate).min(ms);
+                    rates
+                },
+            );
+        // A trace belongs to the Plots that show it; one no Plot shows is
+        // dropped. Workspaces keep their own copy of the trace list.
+        series.retain(|s| wanted.contains_key(&s.id));
+        // Keep as much history as the longest Plot window shows, with a
+        // little room for the view to move.
+        let longest = plots()
+            .map(|(_, p)| {
+                if p.plot_span > 0. {
+                    p.plot_span
+                } else {
+                    prefs.time_span
+                }
+            })
+            .fold(0., f64::max);
+        self.session.keep_seconds = longest * 1.1;
+        for s in series.iter() {
+            self.session
+                .interest(&s.binding, &profiles[i], wanted[&s.id]);
+            self.session.want_history(&s.binding);
+        }
+        self.session.end_pass("plots");
+        self.session.interests = outer;
+        self.session.history_wanted = outer_histories;
+    }
+    /// The viewport id and builder of the daughter window `id`.
+    fn daughter_viewport(
+        &self,
+        id: &str,
+        context: &str,
+    ) -> (egui::ViewportId, egui::ViewportBuilder) {
+        let viewport = egui::ViewportId::from_hash_of(id);
+        let Some(window) = self.saved.windows.iter().find(|w| w.id == id) else {
+            return (viewport, egui::ViewportBuilder::default());
+        };
+        let mut builder = egui::ViewportBuilder::default()
+            .with_title(format!("DSHub · {} — {context}", window.title))
+            .with_inner_size(window.size);
+        if let Some(position) = window.position {
+            builder = builder.with_position(position);
+        }
+        (viewport, builder)
+    }
+    /// Draws the daughter window `id` in `viewport_ui`.
+    fn daughter_pass(
+        &mut self,
+        id: &str,
+        viewport_ui: &mut egui::Ui,
+        context: &str,
+        destinations: &[(String, String)],
+        work: &mut PassWork,
+    ) {
+        let Some(wi) = self.saved.windows.iter().position(|w| w.id == id) else {
+            return;
+        };
+        self.session.begin_pass();
+        let pi = self.profile_index();
+        let Saved {
+            profiles,
+            preferences: prefs,
+            series,
+            windows,
+            ..
+        } = &mut self.saved;
+        let window = &mut windows[wi];
+        let ctx = &viewport_ui.ctx().clone();
+        let title = format!("DSHub · {} — {context}", window.title);
+        if ctx.input(|i| i.viewport().title.as_deref() != Some(title.as_str())) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        }
+        let (root, root_monitor) = ctx.input_for(egui::ViewportId::ROOT, |i| {
+            (i.viewport().outer_rect, i.viewport().monitor_size.is_some())
+        });
+        // A window restored onto a monitor that is gone reports no
+        // current monitor; bring it next to the main window. Checked
+        // once per window, and only where the platform reports
+        // monitors at all (the main window has one).
+        let checked = egui::Id::unique(("monitor-checked", &window.id));
+        let placed = ctx.input(|i| i.viewport().outer_rect.is_some());
+        if placed && !ctx.data(|d| d.get_temp::<bool>(checked).unwrap_or(false)) {
+            ctx.data_mut(|d| d.insert_temp(checked, true));
+            let lost = ctx.input(|i| i.viewport().monitor_size.is_none());
+            if let Some(root) = root.filter(|_| lost && root_monitor) {
+                let position = root.min + egui::vec2(40., 40.);
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(position));
+                window.position = Some([position.x, position.y]);
+            }
+        }
+        // Test switch: close the window as its close button does.
+        #[cfg(feature = "native-smoke")]
+        if smoke::probe::close_requested(id) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        panes::save_plot_shots(ctx, &self.session);
+        let geometry = (window.size, window.position);
+        ctx.input(|i| {
+            if let Some(rect) = i.viewport().inner_rect {
+                window.size = [rect.width(), rect.height()];
+            }
+            if let Some(rect) = i.viewport().outer_rect {
+                window.position = Some([rect.min.x, rect.min.y]);
+            }
+        });
+        work.touched |= edited(ctx) || geometry != (window.size, window.position);
+        if ctx.input(|i| i.viewport().close_requested()) {
+            work.closed.push(id.to_string());
+        }
+        // A torn-off window has no top bar of its own, so it shows
+        // the shared device state in a strip of its own.
+        egui::Panel::top(egui::Id::unique(("window-state", &window.id)))
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::of(viewport_ui).surface)
+                    .inner_margin(egui::Margin::symmetric(10, 4)),
+            )
+            .show(viewport_ui, |ui| {
+                if device_strip(ui, &self.session) {
+                    work.added
+                        .push(PaneRequest::Open(Box::new(Pane::new(PaneKind::Log))));
+                }
+            });
+        egui::CentralPanel::default().show(viewport_ui, |ui| {
+            let mut viewer = panes::Viewer {
+                session: &mut self.session,
+                profile: &mut profiles[pi],
+                prefs,
+                series,
+                moved: &mut work.moved,
+                added: &mut work.added,
+                window_id: id,
+                destinations,
+            };
+            draw_dock(ui, &mut window.dock, id, &mut viewer);
+        });
+        confirm_modal(ctx, &mut self.session);
+        self.session.end_pass(id);
+    }
+    /// Applies the requests of a pass: closed windows, added and moved panes.
+    fn finish_pass(&mut self, work: PassWork) {
+        let PassWork {
+            moved,
+            added,
+            closed,
+            touched,
+        } = work;
+        // An edit can add a trace to a Plot, so it also asks for new subscriptions.
+        self.layout_changed |=
+            touched || !closed.is_empty() || !added.is_empty() || !moved.is_empty();
+        self.touched |= touched || !closed.is_empty();
+        self.touched |= apply_pass(&mut self.saved, moved, added, closed);
+        let windows = &self.saved.windows;
+        self.session.retain_windows(|id| {
+            matches!(id, "main" | "plots") || windows.iter().any(|w| w.id == id)
+        });
+    }
+    /// Registers each daughter window as a deferred viewport. Each window
+    /// then has its own frame, so the compositor paces it by itself, and a
+    /// daughter draws while the main window gets no frame.
+    fn show_daughters(&mut self, ctx: &egui::Context, context: &str) {
+        let ids: Vec<String> = self.saved.windows.iter().map(|w| w.id.clone()).collect();
+        for id in &ids {
+            let (viewport, builder) = self.daughter_viewport(id, context);
+            self.register_daughter(ctx, id, viewport, builder);
+        }
+        *self
+            .live_viewports
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) =
+            ids.iter().map(egui::ViewportId::from_hash_of).collect();
+    }
+    /// Registers the deferred viewport of the daughter window `id` in the
+    /// current pass. The viewport becomes a child of the viewport of this pass.
+    fn register_daughter(
+        &self,
+        ctx: &egui::Context,
+        id: &str,
+        viewport: egui::ViewportId,
+        builder: egui::ViewportBuilder,
+    ) {
+        let Some(shared) = self.shared.clone() else {
+            return;
+        };
+        let id = id.to_string();
+        ctx.show_viewport_deferred(viewport, builder, move |ui, _class| {
+            let Some(desktop) = shared.upgrade() else {
+                return;
+            };
+            // All viewports draw on the one UI thread, one after another,
+            // so the lock is free here.
+            let Ok(mut desktop) = desktop.try_lock() else {
+                log::error!("The daughter window {id} found the application locked");
+                return;
+            };
+            desktop.daughter_frame(&id, ui);
+        });
+    }
+    /// One frame of the daughter window `id`. It does the work of the main
+    /// pass that the window needs, because the main window may get no frame.
+    fn daughter_frame(&mut self, id: &str, ui: &mut egui::Ui) {
+        #[cfg(feature = "native-smoke")]
+        let started = smoke::probe::now();
+        let ctx = ui.ctx().clone();
+        if !self.saved.windows.iter().any(|w| w.id == id) {
+            // The window closed in its last frame, which made it its own
+            // child. This pass does not register it, so egui removes the
+            // viewport at the end of the pass and eframe closes the window.
+            return;
+        }
+        let context = self.title_context();
+        let (viewport, builder) = self.daughter_viewport(id, &context);
+        let drained = self.intake();
+        // The Plot subscriptions of a recent main pass are still correct,
+        // unless a pass changed the layout after it.
+        let fresh = !self.layout_changed
+            && self
+                .last_main_pass
+                .is_some_and(|t| t.elapsed() < MAIN_PASS_FRESH);
+        if !fresh {
+            self.plot_wants();
+        }
+        let destinations = self.destinations();
+        let mut work = PassWork::default();
+        self.daughter_pass(id, ui, &context, &destinations, &mut work);
+        self.finish_pass(work);
+        self.session.sync();
+        if !self.saved.windows.iter().any(|w| w.id == id) {
+            // The window closed, or its last pane moved away. egui removes a
+            // viewport only in a pass of its parent, and the main window may
+            // get no frame. Thus the window registers itself as its own
+            // child now, and its next frame removes it.
+            self.register_daughter(&ctx, id, viewport, builder);
+            ctx.request_repaint();
+        }
+        if self.session.connected() || self.session.awaiting_outcome() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        }
+        #[cfg(feature = "native-smoke")]
+        if let Some(window) = self.saved.windows.iter().find(|w| w.id == id) {
+            let newest = smoke::probe::newest(&self.session, &self.saved.series, &window.dock);
+            smoke::probe::frame(id, started, drained, newest);
+        }
+        let _ = drained;
+    }
+}
+/// The application that eframe runs. Deferred daughter windows draw in
+/// frames of their own, so they reach the `Desktop` through a lock.
+pub struct App {
+    desktop: std::sync::Arc<std::sync::Mutex<Desktop>>,
+}
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let desktop = std::sync::Arc::new(std::sync::Mutex::new(Desktop::new(cc)));
+        Self::lock(&desktop).shared = Some(std::sync::Arc::downgrade(&desktop));
+        Self { desktop }
+    }
+    fn lock(desktop: &std::sync::Mutex<Desktop>) -> std::sync::MutexGuard<'_, Desktop> {
+        desktop.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        Self::lock(&self.desktop).logic(ctx, frame);
+    }
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        Self::lock(&self.desktop).ui(ui, frame);
+    }
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        Self::lock(&self.desktop).save(storage);
+    }
+    fn auto_save_interval(&self) -> std::time::Duration {
+        Self::lock(&self.desktop).auto_save_interval()
     }
 }
 impl PartialEq for Pane {
