@@ -6,12 +6,13 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
+| [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
 | [Daughter windows draw when the main window is hidden](daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
 | [Stable Plot curves](Done/plot-stable-curves/plot-stable-curves.md) | Done | 2026-12-15 | 2026-12-15 | No filled bands; curves stay the same when the view moves |
 
 ## Draft specs
 
-None.
+- **Daughter windows have the same functions as the main window (Draft):** save the daughter size on Wayland, and make the shortcuts, the toasts and "Plot" work in a daughter window. Decisions D1–D6 wait for the user.
 
 ## Active specs
 
