@@ -4,7 +4,7 @@ The application is the root Cargo package. `cargo run --locked` launches egui/ef
 
 ## Boundaries
 
-- `src/ui/mod.rs` owns native windows, docked panes, per-Profile layouts, dialogs and persistence.
+- `src/ui/mod.rs` owns native windows, docked panes, per-Profile layouts, dialogs and persistence. Each daughter window is a deferred viewport with its own frames, so it draws while the main window is hidden. `App::logic` takes the backend events, also while no window draws.
 - `src/ui/session.rs` owns the GUI's live session. It sends actions to one Tokio actor. Only that actor changes device connection and subscription state; drawing never awaits I/O.
 - `src/backend/` preserves the former application's Rust communication behavior. Tauri macros, handles and task spawning were replaced with ordinary Rust references, `runtime::AppHandle` and Tokio. Window management moved to the UI. This was an integration migration, not the separately requested backend review.
 - `src/ui/theme.rs` defines the visual system: tonal surfaces, ghost borders, the cyan accent and the type scale (bundled Inter and JetBrains Mono, see `assets/fonts/README.md`). Status colours come from `src/ui/colors.rs` and must stay distinguishable in both themes.

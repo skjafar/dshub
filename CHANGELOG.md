@@ -1,4 +1,4 @@
-## Unreleased
+## [0.3.10] - 2026-12-22 - Live separate windows
 
 - A separate window now draws live data while the main window is hidden, for example on a workspace that is not shown or behind a full-screen window. Each window now has its own frames. Before, all windows stopped on Wayland compositors such as Hyprland.
 - The data intake continues while all windows are hidden. A Plot has no gap when its window is shown again, and the event queue no longer fills.
