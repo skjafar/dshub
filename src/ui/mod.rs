@@ -767,7 +767,8 @@ impl Desktop {
         app.session.send(Action::LogSettings(
             app.saved.preferences.log_settings.clone(),
         ));
-        if app.saved.preferences.auto_scan {
+        // The unit tests send no discovery broadcast.
+        if app.saved.preferences.auto_scan && !cfg!(test) {
             app.session.send(Action::Scan);
         }
         if app.saved.preferences.auto_connect {
@@ -840,9 +841,16 @@ impl Desktop {
             self.palette_query.clear();
             self.palette_selected = 0;
         }
-        // Ctrl+S saves the dashboard and map drafts in view.
+        // Ctrl+S saves the dashboard and map drafts in view in all windows.
+        // A daughter window draws in its own frame, so it gets its own
+        // request and is asked for a frame.
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
-            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(SAVE_REQUEST), true));
+            request_save(ctx, egui::ViewportId::ROOT);
+            for window in &self.saved.windows {
+                let viewport = egui::ViewportId::from_hash_of(&window.id);
+                request_save(ctx, viewport);
+                ctx.request_repaint_of(viewport);
+            }
         }
         let idle = ctx.memory(|m| m.focused().is_none());
         if idle
@@ -1976,11 +1984,23 @@ fn guide(ui: &mut egui::Ui) {
 }
 /// Temp-data key set by `/`; the first search field drawn takes focus.
 pub(crate) const FOCUS_SEARCH: &str = "focus-search";
-const SAVE_REQUEST: &str = "save-request";
-/// Whether Ctrl+S was pressed this frame: unsaved drafts in view save.
+/// Temp-data key of the Ctrl+S request for the window `viewport`.
+fn save_key(viewport: egui::ViewportId) -> egui::Id {
+    egui::Id::unique(("save-request", viewport))
+}
+/// Asks the window `viewport` to save its drafts in its next pass.
+fn request_save(ctx: &egui::Context, viewport: egui::ViewportId) {
+    ctx.data_mut(|d| d.insert_temp(save_key(viewport), true));
+}
+/// Removes the Ctrl+S request of the current window after it was used.
+fn clear_save_request(ctx: &egui::Context) {
+    let key = save_key(ctx.viewport_id());
+    ctx.data_mut(|d| d.remove_temp::<bool>(key));
+}
+/// Whether Ctrl+S asks the current window to save its unsaved drafts in view.
 pub(super) fn save_requested(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique(SAVE_REQUEST)))
-        .unwrap_or(false)
+    let key = save_key(ctx.viewport_id());
+    ctx.data(|d| d.get_temp::<bool>(key)).unwrap_or(false)
 }
 /// How long a critical command's Confirm button must be held.
 const HOLD_SECONDS: f64 = 1.5;
@@ -2206,11 +2226,11 @@ impl eframe::App for Desktop {
         #[cfg(feature = "native-smoke")]
         let pass_started = smoke::probe::now();
         self.frame_count += 1;
-        // A `/` or Ctrl+S of the last main pass applies until this pass. The
-        // daughter windows draw in their own frames, after the main pass.
+        // A `/` of the last main pass applies until this pass. The daughter
+        // windows draw in their own frames, after the main pass.
         // `/` with no search field in view does nothing.
         ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(FOCUS_SEARCH)));
-        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique(SAVE_REQUEST)));
+        clear_save_request(ctx);
         if let Ok(path) = std::env::var("DSHUB_SCREENSHOT") {
             let after = std::env::var("DSHUB_SCREENSHOT_AFTER_FRAMES")
                 .ok()
@@ -2745,6 +2765,9 @@ impl Desktop {
         let destinations = self.destinations();
         let mut work = PassWork::default();
         self.daughter_pass(id, ui, &context, &destinations, &mut work);
+        // The key input came in the main window, so mark the saved draft here.
+        work.touched |= save_requested(&ctx);
+        clear_save_request(&ctx);
         self.finish_pass(work);
         self.session.sync();
         if !self.saved.windows.iter().any(|w| w.id == id) {

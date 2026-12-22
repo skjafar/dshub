@@ -3272,3 +3272,123 @@ fn a_closed_daughter_removes_itself_with_no_main_pass() {
     assert!(!daughter_left(true), "the daughter removes itself");
     assert!(daughter_left(false), "with no self-registration it stays");
 }
+
+/// Ctrl+S in the main window saves a dashboard draft in a daughter window,
+/// also when the main window draws again before the daughter does.
+#[test]
+fn ctrl_s_in_the_main_window_saves_the_drafts_of_a_daughter() {
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    // The `App` registers the daughter viewport, so egui keeps its state.
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    let i = desktop.profile_index();
+    let mut dashboard = desktop.saved.profiles[i].dashboards[0].clone();
+    // Built-in dashboards are read-only.
+    dashboard.id = "test-dashboard".into();
+    dashboard.widgets = vec![Widget::new(WidgetKind::ValueRead)];
+    desktop.saved.profiles[i].dashboards = vec![dashboard];
+    let mut pane = Pane::new(PaneKind::Dashboard);
+    pane.editing = true;
+    desktop.saved.windows = vec![NativeWindow {
+        id: "daughter".into(),
+        title: "Panel".into(),
+        dock: DockState::new(vec![pane]),
+        position: None,
+        size: [1400., 1000.],
+    }];
+    let daughter = egui::ViewportId::from_hash_of("daughter");
+    let mut time = 0.;
+    let mut pass = |desktop: &mut Desktop, viewport: egui::ViewportId, save: bool| {
+        time += 0.02;
+        let modifiers = if save {
+            egui::Modifiers::COMMAND | egui::Modifiers::CTRL
+        } else {
+            egui::Modifiers::NONE
+        };
+        let mut input = egui::RawInput {
+            viewport_id: viewport,
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1400., 1000.),
+            )),
+            time: Some(time),
+            ..Default::default()
+        };
+        // As a real window: with no title, each pass sends the title again.
+        let context = desktop.title_context();
+        let title = if viewport == egui::ViewportId::ROOT {
+            format!("DSHub — {context}")
+        } else {
+            format!("DSHub · Panel — {context}")
+        };
+        input.viewports.insert(
+            viewport,
+            egui::ViewportInfo {
+                title: Some(title),
+                ..Default::default()
+            },
+        );
+        if save {
+            input.events.push(egui::Event::Key {
+                key: egui::Key::S,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            });
+        }
+        let mut output = ctx.run_ui(input, |ui| {
+            if viewport == egui::ViewportId::ROOT {
+                eframe::App::ui(desktop, ui, &mut eframe::Frame::_new_kittest());
+            } else {
+                desktop.daughter_frame("daughter", ui);
+            }
+        });
+        output.textures_delta.clear();
+    };
+    let edit = |desktop: &mut Desktop, label: &str| {
+        let (_, pane) = desktop.saved.windows[0]
+            .dock
+            .iter_all_tabs_mut()
+            .next()
+            .unwrap();
+        let draft = pane.dashboard_draft.as_mut().expect("the draft is open");
+        draft.widgets[0].label = label.into();
+    };
+    let saved = |desktop: &Desktop| {
+        desktop.saved.profiles[i].dashboards[0].widgets[0]
+            .label
+            .clone()
+    };
+    // egui reports a repaint request only when none is pending, so the
+    // windows settle first.
+    for _ in 0..40 {
+        pass(&mut desktop, egui::ViewportId::ROOT, false);
+        pass(&mut desktop, daughter, false);
+    }
+    edit(&mut desktop, "First");
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let log = asked.clone();
+    ctx.set_request_repaint_callback(move |info| {
+        log.lock().unwrap().push((info.viewport_id, info.delay));
+    });
+    pass(&mut desktop, egui::ViewportId::ROOT, true);
+    let woken = asked
+        .lock()
+        .unwrap()
+        .contains(&(daughter, std::time::Duration::ZERO));
+    // The release of the key gives the main window one more pass.
+    pass(&mut desktop, egui::ViewportId::ROOT, false);
+    // An autosave can run before the daughter draws.
+    desktop.touched = false;
+    pass(&mut desktop, daughter, false);
+    assert_eq!(saved(&desktop), "First", "the daughter saves its draft");
+    assert!(desktop.touched, "the next autosave writes the saved draft");
+    assert!(woken, "Ctrl+S asks the daughter for a frame");
+    // One Ctrl+S saves once: a later edit stays a draft.
+    edit(&mut desktop, "Second");
+    pass(&mut desktop, egui::ViewportId::ROOT, false);
+    pass(&mut desktop, daughter, false);
+    assert_eq!(saved(&desktop), "First", "a later edit waits for Save");
+}

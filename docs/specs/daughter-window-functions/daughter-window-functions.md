@@ -15,12 +15,12 @@ Some functions work only in the main window. The user found them in the T6 check
 | F3 | Toasts show only in the main window. If the main window is hidden, the user does not see a refusal or an error at once. | Only the main pass calls `toasts::show`. "Undo" in a toast also runs only in the main pass (`session.undo`). |
 | F4 | "Plot" on an entry in a daughter window adds the trace to a Plot in the main window. The user wants it in the same daughter window. | `PaneRequest` does not name its source window. `apply_pass` uses only the main dock. |
 
-Two more findings come from the code. P0 must confirm them with a test:
+Two more findings came from the code. H1 is done. P0 must confirm H2 with a test:
 
-- **H1 – Ctrl+S in the main window does not always save a draft in a daughter window.** This is a possible defect of the `daughter-window-redraw` change, not of master.
-  - The main pass sets the `SAVE_REQUEST` flag, and the next main pass removes it. A daughter now draws in its own frame.
-  - If the daughter draws no frame between these two passes, it does not see the flag. This is probable when no device is connected, because then nothing asks the daughter for a frame.
-  - On master, the daughters drew in the main frame, so they always saw the flag. The draft is not lost: it stays unsaved.
+- **H1 – Ctrl+S in the main window did not always save a draft in a daughter window.** Confirmed and fixed on master before this spec (2026-12-22). It was a defect of the `daughter-window-redraw` change.
+  - The next main pass removed the request before the daughter drew a frame. Now each window has its own save request, which stays until that window draws. Ctrl+S also asks each daughter for a frame.
+  - The test `ctrl_s_in_the_main_window_saves_the_drafts_of_a_daughter` fails before the fix and passes after.
+  - Ctrl+S with the keyboard focus in a daughter window (F2) is still open.
 - **H2 – `/` does not work in the Commands pane, in all windows.** The filter field of `commands` (`src/ui/panes.rs`) does not call `take_search_focus`. The Registers, Parameters, System Registers and Activity log fields do. The T6 note of the user for step 11 ("not commands") probably describes this, and not Ctrl+S.
 
 **Goal:** an operator can use a daughter window alone, also while the main window is hidden.
@@ -72,14 +72,14 @@ Do T1–T8 before the fix and after the fix. Record both results in section 7.
 
 ## 5. Targets
 
-- [ ] **P0 – Confirm.** Write T4–T8 and run them before the fix. Confirm or reject H1 and H2. *Accept:* the results are in section 7, and the user selected D1–D6.
+- [ ] **P0 – Confirm.** Write T4–T8 and run them before the fix. Confirm or reject H2. *Accept:* the results are in section 7, and the user selected D1–D6.
 - [ ] **P1 – Size (F1).** Use the content size of the viewport when `inner_rect` is empty. Do not save the size of a minimized, maximized or full-screen window. *Accept:* T1, T2, T3.
 - [ ] **P2 – Plot target (F4).** Give each pane request its source window, and apply it there. *Accept:* T8.
 - [ ] **P3 – Keyboard (F2, H1, H2).** Read the keys in each window pass. Keep the search and save requests for each window until that window used them. Give the palette an owner window. *Accept:* T4, T5, T6.
 - [ ] **P4 – Toasts (F3).** Show the toasts as D4 says. Run "Undo" in the pass of each window. Ask each window for a frame when a toast comes, changes or ends. *Accept:* T7, T9.
 - [ ] **P5 – Checks and records.** T10 and T11. Update the Guide text, `CHANGELOG.md` (under "Unreleased") and the tracker. *Accept:* all pass, and the user approves.
 
-**Sequence:** if H1 is true, the orchestrator can ask for the H1 fix before the next release, because it is a possible defect of the `daughter-window-redraw` change.
+**Note:** H1 (T5) is fixed on master. This spec keeps its test.
 
 ## 6. Files
 
