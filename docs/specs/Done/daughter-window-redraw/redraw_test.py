@@ -3,7 +3,7 @@
 
 Usage (from the repository root, Hyprland only, with the rig):
   cargo build --locked --release --features native-smoke --target-dir target/native-smoke-build
-  python3 docs/specs/daughter-window-redraw/redraw_test.py TEST [--x11] [--label NAME]
+  python3 docs/specs/Done/daughter-window-redraw/redraw_test.py TEST [--x11] [--label NAME]
 
 TEST:
   t1    Hide the main window for 10 s. The daughter must continue to draw.

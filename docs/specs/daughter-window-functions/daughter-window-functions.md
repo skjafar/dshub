@@ -1,6 +1,6 @@
 # Spec: Daughter windows have the same functions as the main window
 
-**Status:** draft 2026-12-22. Base: `ui/daughter-window-redraw` (`a20a079`), or master after the merge of that branch.
+**Status:** draft 2026-12-22. Base: master `1bebf38`.
 
 How to use this spec: implement one target at a time. Tick a target only when its acceptance checks pass. Write the date next to it. Rule: present the plan to the user and get approval before any file change.
 
@@ -83,7 +83,7 @@ Do T1–T8 before the fix and after the fix. Record both results in section 7.
 
 ## 6. Files
 
-`src/ui/mod.rs` (`keyboard`, `open_pane`, `apply_pass`, `PaneRequest`, `daughter_pass`, `daughter_frame`, the Guide), `src/ui/toasts.rs`, `src/ui/palette.rs`, `src/ui/panes.rs` (the filter field of the Commands pane, the pane requests), `src/ui/widgets.rs` (only `save_requested`), `src/ui/session.rs` (only the toasts and "Undo"), `src/ui/tests.rs`, `docs/specs/daughter-window-redraw/persist_test.py` (only the search pattern), `CHANGELOG.md` (under "Unreleased" only), `docs/specs/SPECS_TRACKER.md`, `docs/specs/REGRESSION.md`, and this folder. `src/backend/` does not change.
+`src/ui/mod.rs` (`keyboard`, `open_pane`, `apply_pass`, `PaneRequest`, `daughter_pass`, `daughter_frame`, the Guide), `src/ui/toasts.rs`, `src/ui/palette.rs`, `src/ui/panes.rs` (the filter field of the Commands pane, the pane requests), `src/ui/widgets.rs` (only `save_requested`), `src/ui/session.rs` (only the toasts and "Undo"), `src/ui/tests.rs`, `docs/specs/Done/daughter-window-redraw/persist_test.py` (only the search pattern), `CHANGELOG.md` (under "Unreleased" only), `docs/specs/SPECS_TRACKER.md`, `docs/specs/REGRESSION.md`, and this folder. `src/backend/` does not change.
 
 **Rig:** T2, T3, T9, T10 and T11 need the emulator ports. Ask the orchestrator first. Use only the emulator. T3 and T9 also change windows on the desktop of the user: ask the user before each run.
 

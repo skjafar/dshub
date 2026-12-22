@@ -2,7 +2,7 @@
 """T6 steps 7 and 16 of the daughter-window-redraw spec. No window moves.
 
 Usage (from the repository root, Hyprland only, with the rig and a running emulator):
-  python3 docs/specs/daughter-window-redraw/persist_test.py [--binary PATH]
+  python3 docs/specs/Done/daughter-window-redraw/persist_test.py [--binary PATH]
 
 Step 7:  run the redraw scene with one daughter for 15 s, then stop DSHub.
          The size of the daughter in app.ron must be the size that Hyprland shows.
