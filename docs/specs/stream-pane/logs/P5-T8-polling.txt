@@ -1,0 +1,11 @@
+layout    | traces | samples/s | gap 95 % ms | main layout ms median / 95 % | main frames/s | daughter frames/s | width
+poll-only |      8 |     20.00 |        52.0 |         1.89 /         2.58 |          20.0 |              20.0 | 950
+poll      |      8 |     20.00 |        52.0 |         1.52 /         2.57 |          20.0 |              27.6 | 950
+poll      |      8 |     20.00 |        52.0 |         1.50 /         2.59 |          20.0 |              27.7 | 950
+poll-only |      8 |     20.00 |        52.0 |         2.23 /         3.40 |          19.9 |              20.0 | 950
+poll-only |      8 |     20.00 |        52.0 |         1.91 /         2.51 |          20.0 |              20.0 | 950
+poll      |      8 |     20.00 |        52.0 |         1.61 /         2.75 |          19.7 |              26.9 | 950
+median of rounds, rate    :    20.00 ->    20.00 (+0.0 %)
+median of rounds, gap95   :    52.00 ->    52.00 (+0.0 %)
+median of rounds, main    :     1.91 ->     1.52 (-20.1 %)
+median of rounds, main95  :     2.58 ->     2.59 (+0.6 %)

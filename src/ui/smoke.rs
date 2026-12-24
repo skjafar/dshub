@@ -16,6 +16,7 @@ impl Desktop {
             "log" => PaneKind::Log,
             "plot" | "redraw" => PaneKind::Plot,
             "editor" => PaneKind::MapEditor,
+            "stream" => PaneKind::Stream,
             _ => PaneKind::Registers,
         };
         let mut pane = Pane::new(kind);
@@ -132,6 +133,77 @@ impl Desktop {
             profile.registers_map = format!("uint32_t INSERTED;\n{}", profile.registers_map);
             self.review_open = true;
         }
+        if scene == "stream" {
+            // The test device `examples/stream_device.rs`, not the emulator.
+            // DSHUB_SMOKE_STREAM has its port, the time window in seconds,
+            // "light" for the light theme, and a layout: "hidden" has the
+            // pane behind another tab. "poll" has the pane in a daughter
+            // window and a Plot of the emulator in the main window, and
+            // "poll-only" is the same with no stream. "record" and "record-csv"
+            // record the stream, and "poll-record" is "poll" with a recording.
+            let text = std::env::var("DSHUB_SMOKE_STREAM").unwrap_or_default();
+            let mut parts = text.split(' ');
+            let port = parts.next().and_then(|v| v.parse().ok()).unwrap_or(2012);
+            let span = parts.next().and_then(|v| v.parse().ok()).unwrap_or(1.);
+            self.saved.preferences.dark = parts.next() != Some("light");
+            let names = include_str!("../../docs/specs/scripts/sce-cc-flags.json");
+            self.saved.profiles[1].stream_flags =
+                stream_pane::read_flags(names).expect("the names of the flags");
+            for (_, pane) in self.saved.dock.iter_all_tabs_mut() {
+                pane.stream.address = format!("127.0.0.1:{port}");
+                pane.stream.span = span;
+            }
+            let layout = parts.next().unwrap_or_default();
+            if layout != "poll-only" {
+                self.session.stream.smoke(port);
+            }
+            match layout {
+                "record" | "poll-record" => self.session.stream.smoke_record(false),
+                "record-csv" => self.session.stream.smoke_record(true),
+                _ => {}
+            }
+            if layout == "hidden" {
+                self.saved
+                    .dock
+                    .push_to_focused_leaf(Pane::new(PaneKind::Log));
+            }
+            // "split" has a Registers pane below the Stream pane, and
+            // "split-poll" also polls it from the emulator.
+            if layout.starts_with("split") {
+                let mut registers = Pane::new(PaneKind::Registers);
+                registers.auto = true;
+                registers.interval = 50;
+                self.saved.dock.main_surface_mut().split_below(
+                    egui_dock::NodeIndex::root(),
+                    0.85,
+                    vec![registers],
+                );
+            }
+            if layout == "split" || !layout.contains("poll") {
+                return;
+            }
+            if layout == "split-poll" {
+                self.session.send(Action::Connect(
+                    "127.0.0.1".into(),
+                    crate::types::DEFAULT_TCP_PORT,
+                    false,
+                ));
+                return;
+            }
+            self.saved.preferences.plot_poll_ms = 50;
+            self.saved.preferences.time_span = 60.;
+            let mut plot = Pane::new(PaneKind::Plot);
+            plot.auto = true;
+            plot.plot_series = self.saved.series.iter().map(|s| s.id.clone()).collect();
+            let dock = std::mem::replace(&mut self.saved.dock, DockState::new(vec![plot]));
+            self.saved.windows.push(NativeWindow {
+                id: "stream-daughter".into(),
+                title: "Stream".into(),
+                dock,
+                position: None,
+                size: [950., 800.],
+            });
+        }
         self.session.send(Action::Connect(
             "127.0.0.1".into(),
             crate::types::DEFAULT_TCP_PORT,
@@ -204,6 +276,30 @@ pub mod probe {
         let _ = writeln!(out, "{t:.1},{window},{ms:.3},{drained},{newest:.3}");
         let _ = out.flush();
     }
+    /// With `DSHUB_FRAME_TOTAL`, records the full time of the last frame of the
+    /// main window as "total": layout, tessellation and paint. The paint then
+    /// waits for the GPU, so its work is in the time.
+    pub fn full_frame(ui: &egui::Ui, frame: &eframe::Frame) {
+        if std::env::var_os("DSHUB_FRAME_TOTAL").is_none() {
+            return;
+        }
+        if let Some(seconds) = frame.info().cpu_usage {
+            let time = std::time::Duration::from_secs_f32(seconds);
+            if let Some(start) = Instant::now().checked_sub(time) {
+                // The width of the window is in the last field.
+                self::frame("total", start, 0, ui.max_rect().width().into());
+            }
+        }
+        let layer = egui::LayerId::new(egui::Order::Debug, egui::Id::unique("wait-for-gpu"));
+        ui.ctx().layer_painter(layer).add(egui::PaintCallback {
+            rect: ui.max_rect(),
+            callback: std::sync::Arc::new(eframe::egui_glow::CallbackFn::new(|_, painter| {
+                use eframe::glow::HasContext as _;
+                // SAFETY: egui_glow calls this with its context current.
+                unsafe { painter.gl().finish() };
+            })),
+        });
+    }
     /// Whether the test asks the daughter window `window` to close: the file
     /// that `DSHUB_SMOKE_CLOSE_FILE` names exists. The file is removed, so
     /// the request applies once.
@@ -212,6 +308,32 @@ pub mod probe {
             return false;
         };
         window == "redraw-daughter-1" && std::fs::remove_file(path).is_ok()
+    }
+    /// `DSHUB_SMOKE_POINTER` has the place of a still pointer, for example
+    /// "500 300", or "none". DSHub then ignores the real pointer.
+    pub fn pointer(input: &mut egui::RawInput) {
+        static SENT: std::sync::Once = std::sync::Once::new();
+        let Ok(place) = std::env::var("DSHUB_SMOKE_POINTER") else {
+            return;
+        };
+        input.events.retain(|e| {
+            !matches!(
+                e,
+                egui::Event::PointerMoved(_)
+                    | egui::Event::MouseMoved(_)
+                    | egui::Event::PointerButton { .. }
+                    | egui::Event::PointerGone
+                    | egui::Event::MouseWheel { .. }
+            )
+        });
+        let mut parts = place.split(' ').map_while(|v| v.parse().ok());
+        if let (Some(x), Some(y)) = (parts.next(), parts.next()) {
+            SENT.call_once(|| {
+                input
+                    .events
+                    .push(egui::Event::PointerMoved(egui::pos2(x, y)));
+            });
+        }
     }
     /// Writes the Plot histories, at most once each second.
     pub fn dump(session: &Session) {

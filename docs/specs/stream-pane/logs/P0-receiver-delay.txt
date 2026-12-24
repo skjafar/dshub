@@ -1,0 +1,29 @@
+The receiver on Tokio, during the slowest drawing (noise, lines). The device sends each 1 ms.
+buffer requested 4194304, 0 busy processes:
+noise lines: 285 frames in 12.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           1.71 /   3.04 /   4.85
+  paint with GPU  13.04 /  15.47 /  18.44
+  full frame      26.60 /  34.43 /  46.09
+  receiver: 26363 packets, 0 lost, buffer 8388608 bytes; time between packets (ms)   0.00 /   1.24 /   5.68
+buffer requested 4194304, 4 busy processes:
+noise lines: 259 frames in 12.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           1.78 /   6.48 /  10.09
+  paint with GPU  13.73 /  17.34 /  22.07
+  full frame      36.60 /  46.85 /  72.87
+  receiver: 26491 packets, 0 lost, buffer 8388608 bytes; time between packets (ms)   0.02 /   1.59 /  10.49
+buffer requested 212992, 0 busy processes:
+noise lines: 270 frames in 12.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           1.98 /   5.23 /  14.32
+  paint with GPU  11.50 /  16.98 /  29.22
+  full frame      27.88 /  52.46 /  69.21
+  receiver: 26401 packets, 0 lost, buffer 425984 bytes; time between packets (ms)   0.01 /   1.46 /  12.40
+buffer requested 212992, 4 busy processes:
+noise lines: 232 frames in 12.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           3.27 /   7.43 /  17.07
+  paint with GPU  12.23 /  17.68 /  27.48
+  full frame      36.32 /  54.45 /  95.25
+  receiver: 26534 packets, 0 lost, buffer 425984 bytes; time between packets (ms)   0.02 /   2.00 /  11.50

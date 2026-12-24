@@ -3392,3 +3392,411 @@ fn ctrl_s_in_the_main_window_saves_the_drafts_of_a_daughter() {
     pass(&mut desktop, daughter, false);
     assert_eq!(saved(&desktop), "First", "a later edit waits for Save");
 }
+
+#[path = "../../examples/stream_device.rs"]
+mod stream_device;
+
+fn stream_harness(device: &stream_device::Device) -> Harness {
+    let mut h = Harness::new(PaneKind::Stream);
+    h.pane.stream.address = device.address.to_string();
+    h
+}
+/// Draws frames until `done`, at most 6 s.
+fn frames_until(h: &mut Harness, what: &str, done: impl Fn(&Harness) -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(6);
+    while !done(h) {
+        assert!(
+            std::time::Instant::now() < end,
+            "{what}: {:#?}",
+            h.session.stream.view()
+        );
+        h.frame(vec![]);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+fn stream_state(h: &Harness) -> crate::backend::stream::receiver::State {
+    h.session.stream.view().state
+}
+#[test]
+fn the_stream_pane_describes_starts_and_stops_a_stream() {
+    use crate::backend::stream::receiver::State;
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    // A new pane asks nothing from the device, and Start does nothing yet.
+    h.click("Start");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(stream_state(&h), State::Stopped);
+    assert_eq!(
+        device
+            .seen
+            .requests
+            .load(std::sync::atomic::Ordering::Relaxed),
+        0
+    );
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    h.click("Start");
+    frames_until(&mut h, "the stream", |h| {
+        h.session.stream.view().counters.frames > 20_000
+    });
+    // The four plots of the device, with one mesh for each trace.
+    let out = h.frame(vec![]);
+    for text in ["I32 · V", "F32 · V", "F32", "Flags"] {
+        assert!(count_all(&out, &text.to_uppercase()) >= 1, "{text}");
+    }
+    let meshes = out
+        .shapes
+        .iter()
+        .filter(|s| matches!(&s.shape, egui::Shape::Mesh(m) if m.vertices.len() > 1500))
+        .count();
+    assert!(meshes >= 15, "{meshes} meshes");
+    // Bit 1 has no name yet; then the Profile gives one.
+    assert_eq!(count_all(&out, "bit 1"), 1);
+    let labels = vec![FlagLabel {
+        bit: 1,
+        width: 1,
+        label: "Loop on".into(),
+        values: vec![],
+    }];
+    h.profile
+        .stream_flags
+        .insert("ADC".into(), [("FLAGS".to_string(), labels)].into());
+    let out = h.frame(vec![]);
+    assert_eq!(
+        (count_all(&out, "bit 1"), count_all(&out, "Loop on")),
+        (0, 1)
+    );
+
+    // A changed setting waits for Apply.
+    let started = || {
+        device
+            .seen
+            .subscriptions
+            .load(std::sync::atomic::Ordering::Relaxed)
+    };
+    assert_eq!(started(), 1);
+    h.pane.stream.skip = 0xFF;
+    h.frame(vec![]);
+    assert_eq!(started(), 1);
+    h.click("Apply");
+    frames_until(&mut h, "the new channels", |h| {
+        let view = h.session.stream.view();
+        view.subscription.is_some_and(|s| s.mask == 0xFF00) && view.counters.frames > 5_000
+    });
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "I32 · V"), 0);
+    assert_eq!(count_all(&out, "Apply"), 0);
+
+    // Pause keeps the picture while the reception continues.
+    h.click("Pause");
+    let frames = h.session.stream.view().counters.frames;
+    frames_until(&mut h, "data during the pause", |h| {
+        h.session.stream.view().counters.frames > frames + 10_000
+    });
+    let out = h.frame(vec![]);
+    assert_eq!(
+        (count_all(&out, "Resume"), count_all(&out, "Pause")),
+        (1, 0)
+    );
+    h.click("Stop");
+    frames_until(&mut h, "the stop", |h| stream_state(h) == State::Stopped);
+}
+/// The answer of the pane to a click on its close button.
+fn close_answer(h: &mut Harness) -> egui_dock::tab_viewer::OnCloseResponse {
+    let (mut moved, mut added) = (vec![], vec![]);
+    let mut viewer = panes::Viewer {
+        session: &mut h.session,
+        profile: &mut h.profile,
+        prefs: &h.prefs,
+        series: &mut h.series,
+        moved: &mut moved,
+        added: &mut added,
+        window_id: "test",
+        destinations: &[],
+    };
+    egui_dock::TabViewer::on_close(&mut viewer, &mut h.pane)
+}
+#[test]
+fn a_recording_locks_the_settings_and_the_pane() {
+    use crate::backend::stream::receiver::State;
+    use egui_dock::tab_viewer::OnCloseResponse;
+    let folder = std::env::temp_dir().join(format!("dshub-pane-record-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let files = |extension: &str| -> Vec<std::path::PathBuf> {
+        let list = std::fs::read_dir(&folder).unwrap();
+        list.map(|f| f.unwrap().path())
+            .filter(|f| f.extension().is_some_and(|e| e == extension))
+            .collect()
+    };
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    h.session.stream.folder = Some(folder.clone());
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    // With no stream, there is nothing to record.
+    h.click("Record");
+    h.click("Record raw data");
+    assert!(!h.session.stream.recording());
+    h.click("Start");
+    frames_until(&mut h, "the stream", |h| {
+        stream_state(h) == State::Streaming
+    });
+    h.click("Record");
+    h.click("Record raw data");
+    assert!(h.session.stream.recording());
+
+    // The clicks have no effect on a locked setting.
+    let before = h.pane.stream.clone();
+    h.click("MEAN");
+    h.click("Channels 16/16");
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "None"), 0, "the menu of the channels");
+    h.click("More");
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Lease"), 0, "the menu More");
+    assert_eq!(h.pane.stream, before);
+    // A change from another place, for example a new layout, has no Apply.
+    h.pane.stream.skip = 1;
+    let out = h.frame(vec![]);
+    assert_eq!(count_all(&out, "Apply"), 0);
+    h.pane.stream.skip = 0;
+
+    assert!(matches!(close_answer(&mut h), OnCloseResponse::Ignore));
+    assert!(h.session.notice.contains("Stop the recording"));
+    assert!(h.session.stream.started());
+
+    // The recording ends, and the stream continues.
+    let frames = h.session.stream.view().counters.frames;
+    frames_until(&mut h, "some data", |h| {
+        h.session.stream.view().counters.frames > frames + 10_000
+    });
+    h.click("Stop recording");
+    frames_until(&mut h, "the end of the file", |h| {
+        !h.session.stream.recording()
+    });
+    assert_eq!(stream_state(&h), State::Streaming);
+    assert_eq!(files("dsraw").len(), 1);
+    h.click("MEAN");
+    assert!(h.pane.stream.mean, "the setting is still locked");
+    h.click("PICK");
+
+    h.click("Record");
+    h.click("Convert the last recording to CSV");
+    frames_until(&mut h, "the CSV", |h| {
+        h.session.stream.converted() == Some(1)
+    });
+    let csv = std::fs::read_to_string(&files("csv")[0]).unwrap();
+    assert!(csv.starts_with("index,time_s,\"ADC0 (V)\""));
+    assert!(csv.lines().count() > 10_000);
+
+    // The error of a recording is told one time, also if the pane is hidden.
+    let good = h.session.stream.folder.replace(files("csv")[0].clone());
+    h.click("Record");
+    h.click("Record raw data");
+    frames_until(&mut h, "the error", |h| !h.session.stream.recording());
+    let out = h.frame(vec![]);
+    assert!(count_all(&out, "Record") > 0);
+    assert!(h.session.stream.recording_failure().is_some());
+    assert!(h.session.stream.recording_failure().is_none());
+    h.session.stream.folder = good;
+
+    // Stop ends the stream and the file.
+    h.click("Record");
+    h.click("Record CSV");
+    frames_until(&mut h, "a recording", |h| h.session.stream.recording());
+    h.click("Stop");
+    frames_until(&mut h, "the end of the file", |h| {
+        !h.session.stream.recording() && stream_state(h) == State::Stopped
+    });
+    assert_eq!(files("csv").len(), 2);
+    assert!(matches!(close_answer(&mut h), OnCloseResponse::Close));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+#[test]
+fn a_still_pointer_over_a_stream_plot_asks_for_no_frame() {
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    h.click("Start");
+    frames_until(&mut h, "the stream", |h| {
+        h.session.stream.view().counters.frames > 20_000
+    });
+    // The view moves with the new data, and the pointer stays in its place.
+    h.frame(vec![egui::Event::PointerMoved(egui::pos2(700., 400.))]);
+    // The scroll bar fades when the pointer comes in.
+    for _ in 0..20 {
+        h.frame(vec![]);
+    }
+    let extra = (0..50)
+        .filter(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let output = h.frame(vec![]);
+            output.viewport_output[&egui::ViewportId::ROOT]
+                .repaint_delay
+                .is_zero()
+        })
+        .count();
+    assert_eq!(extra, 0, "frames of 50 that ask for one more frame");
+}
+#[test]
+fn closing_the_stream_pane_stops_the_stream() {
+    use crate::backend::stream::receiver::State;
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    h.click("Start");
+    frames_until(&mut h, "the stream", |h| {
+        stream_state(h) == State::Streaming
+    });
+    assert!(h.session.stream.started());
+    let answer = close_answer(&mut h);
+    assert!(matches!(
+        answer,
+        egui_dock::tab_viewer::OnCloseResponse::Close
+    ));
+    assert!(!h.session.stream.started());
+    frames_until(&mut h, "the stop", |h| stream_state(h) == State::Stopped);
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while device
+        .seen
+        .subscribed
+        .load(std::sync::atomic::Ordering::Relaxed)
+    {
+        assert!(
+            std::time::Instant::now() < end,
+            "the device has no UNSUBSCRIBE"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+#[test]
+fn a_layout_keeps_the_stream_settings_and_no_live_data() {
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    h.pane.stream.decimation = 10;
+    h.pane.stream.span = 3.;
+    h.pane.stream.hidden.insert("ADC3".into());
+    h.pane.stream.moved.insert("VOUT".into(), "Plot 1".into());
+    let settings = h.pane.stream.clone();
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    h.click("Start");
+    frames_until(&mut h, "data", |h| {
+        h.session.stream.view().counters.frames > 1000
+    });
+    let text = serde_json::to_string(&h.pane).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let mut names: Vec<&String> = value["stream"].as_object().unwrap().keys().collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "address",
+            "decimation",
+            "hidden",
+            "lease_ms",
+            "mean",
+            "moved",
+            "plots",
+            "raw_seconds",
+            "skip",
+            "source",
+            "span"
+        ]
+    );
+    let restored: Pane = serde_json::from_str(&text).unwrap();
+    assert_eq!(restored.stream, settings);
+    // A pane of an older version has no stream settings, and still loads.
+    let text = serde_json::to_string(&Pane::new(PaneKind::Plot)).unwrap();
+    assert!(!text.contains("lease_ms"));
+    let old: Pane = serde_json::from_str(&text).unwrap();
+    assert!(old.stream.is_default());
+}
+#[test]
+fn the_stream_pane_is_found_in_all_windows() {
+    let mut saved = Saved::default();
+    assert!(!has_pane(&saved, PaneKind::Stream));
+    saved.windows.push(NativeWindow {
+        id: "daughter".into(),
+        title: "Monitor".into(),
+        dock: DockState::new(vec![Pane::new(PaneKind::Stream)]),
+        position: None,
+        size: [900., 600.],
+    });
+    assert!(has_pane(&saved, PaneKind::Stream));
+}
+#[test]
+fn the_mouse_zooms_and_moves_the_stream_plots() {
+    use egui::{Event, Modifiers, MouseWheelUnit, PointerButton};
+    let device = stream_device::Device::start(0).unwrap();
+    let mut h = stream_harness(&device);
+    h.click("Describe");
+    frames_until(&mut h, "the channels", |h| {
+        h.session.stream.view().descriptors.len() == 1
+    });
+    h.click("Start");
+    frames_until(&mut h, "data for the window", |h| {
+        h.session.stream.view().counters.frames > 60_000
+    });
+    // In the first plot.
+    let at = egui::pos2(700., 250.);
+    let wheel = |y, modifiers| Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: egui::vec2(0., y),
+        phase: egui::TouchPhase::Move,
+        modifiers,
+        source: egui::MouseWheelSource::Wheel,
+    };
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    h.frame(vec![Event::PointerMoved(at)]);
+    h.frame(vec![wheel(100., Modifiers::NONE)]);
+    for _ in 0..20 {
+        h.frame(vec![]);
+    }
+    let span = h.pane.stream.span;
+    assert!(span < 0.9 && span > 0.3, "{span}");
+    assert!(h.session.stream.follows());
+    // A drag moves the time and stops Follow. Then the view stays.
+    h.frame(vec![button(at, true)]);
+    for x in [710., 740., 780.] {
+        h.frame(vec![Event::PointerMoved(egui::pos2(x, 250.))]);
+    }
+    h.frame(vec![button(egui::pos2(780., 250.), false)]);
+    assert!(!h.session.stream.follows());
+    assert_eq!(h.pane.stream.span, span);
+    // Two clicks: the newest data again.
+    h.time += 1.;
+    let at = egui::pos2(780., 250.);
+    for pressed in [true, false, true, false] {
+        h.frame(vec![button(at, pressed)]);
+    }
+    h.frame(vec![]);
+    assert!(h.session.stream.follows());
+    // A trace that is switched off is not in the plot.
+    let meshes = |out: &egui::FullOutput| {
+        out.shapes
+            .iter()
+            .filter(|s| matches!(&s.shape, egui::Shape::Mesh(m) if m.vertices.len() > 1500))
+            .count()
+    };
+    let before = meshes(&h.frame(vec![]));
+    h.pane.stream.hidden.insert("ADC0".into());
+    assert_eq!(meshes(&h.frame(vec![])), before - 1);
+}

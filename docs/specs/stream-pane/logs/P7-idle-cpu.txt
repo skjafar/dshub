@@ -1,0 +1,6 @@
+A = master 2db3784, B = this branch, both release with native-smoke
+round | A: ms in the time, % | B: ms in the time, %
+    1 |      3.2 ms, 0.016 % |      3.1 ms, 0.016 %
+    2 |    109.0 ms, 0.545 % |      3.1 ms, 0.016 %
+    3 |      3.1 ms, 0.016 % |      3.4 ms, 0.017 %
+median: A 0.016 %, B 0.016 %

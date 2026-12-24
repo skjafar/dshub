@@ -1,0 +1,19 @@
+time s | memory MB | file MB
+     5 |        94 |      39
+    10 |       113 |      79
+    15 |       129 |     119
+    20 |       145 |     160
+    25 |       161 |     200
+    30 |       176 |     241
+    35 |       192 |     281
+    40 |       194 |     322
+CPU 51 %
+stream-20261223-103813.csv: - packets, 1912482 frames (39.8 s), lost - packets, missing 0 frames, 168 bytes per frame
+time s | memory MB | file MB
+     5 |        94 |      16
+    10 |       115 |      31
+    15 |       131 |      47
+CPU 37 %
+stream-20261223-103854.dsraw: 32558 packets, 716276 frames (14.9 s), lost 0 packets, missing 0 frames, 66 bytes per frame
+
+[exited with code 0]

@@ -1,0 +1,26 @@
+before the fix:
+test a_reply_in_the_receive_buffer_is_not_late ... FAILED
+  left: 13
+ right: 12
+error: test failed, to rerun pass `--test stream`
+test a_reply_in_the_receive_buffer_is_not_late ... FAILED
+  left: 15
+ right: 14
+error: test failed, to rerun pass `--test stream`
+test a_reply_in_the_receive_buffer_is_not_late ... ok
+after the fix:
+test a_reply_in_the_receive_buffer_is_not_late ... ok
+test a_reply_in_the_receive_buffer_is_not_late ... ok
+test a_reply_in_the_receive_buffer_is_not_late ... ok
+silence, before the fix:
+test a_stop_of_the_receiver_is_not_a_lost_stream ... FAILED
+  left: 1
+ right: 0
+error: test failed, to rerun pass `--test stream`
+test a_stop_of_the_receiver_is_not_a_lost_stream ... FAILED
+  left: 1
+ right: 0
+error: test failed, to rerun pass `--test stream`
+silence, after the fix:
+test a_stop_of_the_receiver_is_not_a_lost_stream ... ok
+test a_stop_of_the_receiver_is_not_a_lost_stream ... ok

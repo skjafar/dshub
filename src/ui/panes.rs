@@ -68,6 +68,14 @@ impl TabViewer for Viewer<'_> {
         }
     }
     fn on_close(&mut self, p: &mut Pane) -> OnCloseResponse {
+        if p.kind == PaneKind::Stream {
+            if self.session.stream.recording() {
+                self.session.notice = "Stop the recording before closing the Stream pane".into();
+                return OnCloseResponse::Ignore;
+            }
+            self.session.stream.stop();
+            return OnCloseResponse::Close;
+        }
         if p.kind == PaneKind::Dashboard && widgets::unsaved(p, self.profile) {
             self.session.notice =
                 "Save or Revert the dashboard changes before closing the pane".into();
@@ -104,6 +112,7 @@ impl Viewer<'_> {
                 widgets::dashboard(ui, p, self.session, self.profile, self.prefs)
             }
             PaneKind::MapEditor => self.editor(ui, p),
+            PaneKind::Stream => super::stream_pane::show(ui, p, self.session, self.profile),
         }
     }
     fn overview(&mut self, ui: &mut egui::Ui) {

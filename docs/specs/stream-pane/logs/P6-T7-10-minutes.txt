@@ -1,0 +1,13 @@
+time s | memory MB | file MB
+    61 |       189 |     190
+   121 |       193 |     381
+   182 |       199 |     572
+   242 |       204 |     763
+   303 |       210 |     954
+   363 |       215 |    1145
+   424 |       218 |    1336
+   484 |       223 |    1527
+   545 |       228 |    1717
+   605 |       233 |    1908
+CPU 39 %
+stream-20261223-103928.dsraw: 1319763 packets, 29034786 frames (604.9 s), lost 0 packets, missing 0 frames, 66 bytes per frame

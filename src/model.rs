@@ -596,6 +596,47 @@ pub struct BitLabel {
     pub bit: u8,
     pub label: String,
 }
+/// The names of a part of the flags in a U32 stream channel: one bit, or a
+/// field of some bits with a name for each value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FlagLabel {
+    /// The first bit.
+    pub bit: u8,
+    /// The number of bits.
+    #[serde(default = "one_bit", skip_serializing_if = "is_one_bit")]
+    pub width: u8,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<ValueLabel>,
+}
+fn one_bit() -> u8 {
+    1
+}
+fn is_one_bit(width: &u8) -> bool {
+    *width == 1
+}
+impl FlagLabel {
+    /// The bits of the field in the word. Bits after bit 31 do not exist.
+    pub fn mask(&self) -> u32 {
+        let bits = u32::MAX.checked_shr(32 - u32::from(self.width.min(32)));
+        bits.unwrap_or(0).checked_shl(self.bit.into()).unwrap_or(0)
+    }
+    /// The value of the field in `word`.
+    pub fn value(&self, word: u32) -> u32 {
+        (word & self.mask())
+            .checked_shr(self.bit.into())
+            .unwrap_or(0)
+    }
+    pub fn value_name(&self, value: u32) -> Option<&str> {
+        self.values
+            .iter()
+            .find(|v| v.value.trim().parse() == Ok(value))
+            .map(|v| v.label.as_str())
+            .filter(|l| !l.is_empty())
+    }
+}
+/// The flags of stream channels: source name, channel name, labels.
+pub type StreamFlags = BTreeMap<String, BTreeMap<String, Vec<FlagLabel>>>;
 impl Metadata {
     pub fn bit_name(&self, bit: u8) -> Option<&str> {
         self.bits
@@ -709,6 +750,10 @@ pub struct Profile {
     pub registers_metadata: BTreeMap<String, Metadata>,
     #[serde(default)]
     pub parameters_metadata: BTreeMap<String, Metadata>,
+    /// The names of the flags in the data stream. The Stream pane edits them,
+    /// not the Map Editor.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stream_flags: StreamFlags,
     #[serde(default)]
     pub dashboards: Vec<Dashboard>,
 }
@@ -822,7 +867,7 @@ impl Profile {
         }
     }
     pub fn export(&self) -> serde_json::Value {
-        serde_json::json!({"dshub_profile":1,"name":self.name,"maps":{"registers":self.registers_map,"parameters":self.parameters_map,"systemRegisters":self.system_registers_map,"boardTypes":self.board_types_map,"forBoardTypes":self.board_types,"sysCommands":self.sys_commands.iter().filter(|c|!(65000..=65002).contains(&c.code)).collect::<Vec<_>>()},"metadata":{"registers":self.registers_metadata,"parameters":self.parameters_metadata},"nativeDashboards":self.dashboards,"dashboards":crate::profile_compat::export_dashboards(&self.dashboards)})
+        serde_json::json!({"dshub_profile":1,"name":self.name,"maps":{"registers":self.registers_map,"parameters":self.parameters_map,"systemRegisters":self.system_registers_map,"boardTypes":self.board_types_map,"forBoardTypes":self.board_types,"sysCommands":self.sys_commands.iter().filter(|c|!(65000..=65002).contains(&c.code)).collect::<Vec<_>>()},"metadata":{"registers":self.registers_metadata,"parameters":self.parameters_metadata,"streamFlags":self.stream_flags},"nativeDashboards":self.dashboards,"dashboards":crate::profile_compat::export_dashboards(&self.dashboards)})
     }
     pub fn import(text: &str) -> Result<Self, String> {
         Self::import_with_notes(text).map(|(profile, _)| profile)
@@ -877,6 +922,11 @@ impl Profile {
         p.parameters_metadata = section(
             &v["metadata"]["parameters"],
             "Parameter details",
+            &mut notes,
+        );
+        p.stream_flags = section(
+            &v["metadata"]["streamFlags"],
+            "Names of the stream flags",
             &mut notes,
         );
         // Native dashboards when present and readable; otherwise the
@@ -943,6 +993,7 @@ impl Profile {
             sys_commands: library_commands(),
             registers_metadata: BTreeMap::new(),
             parameters_metadata: BTreeMap::new(),
+            stream_flags: BTreeMap::new(),
             dashboards: vec![],
         }
     }
@@ -1009,6 +1060,7 @@ pub fn default_profiles() -> Vec<Profile> {
         sys_commands: commands.clone(),
         registers_metadata: BTreeMap::new(),
         parameters_metadata: BTreeMap::new(),
+        stream_flags: BTreeMap::new(),
         dashboards: vec![Dashboard {
             id: unique_id(),
             name: "Dashboard".into(),
@@ -1751,6 +1803,55 @@ mod tests {
             let q = Profile::import(&p.export().to_string()).unwrap();
             assert_eq!(p.registers_map, q.registers_map);
         }
+    }
+    #[test]
+    fn a_profile_keeps_the_names_of_the_stream_flags() {
+        let mut p = default_profiles().remove(0);
+        // With no names, the stored Profile does not change.
+        assert!(!serde_json::to_string(&p).unwrap().contains("streamFlags"));
+        let field = FlagLabel {
+            bit: 8,
+            width: 4,
+            label: "Setpoint".into(),
+            values: vec![ValueLabel {
+                value: "3".into(),
+                label: "Ramp".into(),
+            }],
+        };
+        let bit = FlagLabel {
+            bit: 1,
+            width: 1,
+            label: "Loop on".into(),
+            values: vec![],
+        };
+        let channels = [("FLAGS".to_string(), vec![bit, field])];
+        p.stream_flags.insert("ADC".into(), channels.into());
+        // Export and import, the file of the application, and a map draft
+        // that is older than the names.
+        let (q, notes) = Profile::import_with_notes(&p.export().to_string()).unwrap();
+        assert_eq!((&q.stream_flags, notes.len()), (&p.stream_flags, 0));
+        let stored: Profile = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(stored.stream_flags, p.stream_flags);
+        let draft = default_profiles().remove(0);
+        p.apply_map_draft(&draft);
+        assert_eq!(p.stream_flags, q.stream_flags);
+        // A file of an older version has no names, and a damaged part is
+        // reported and left out.
+        let mut file = p.export();
+        file["metadata"]
+            .as_object_mut()
+            .unwrap()
+            .remove("streamFlags");
+        let (old, notes) = Profile::import_with_notes(&file.to_string()).unwrap();
+        assert!(old.stream_flags.is_empty() && notes.is_empty());
+        file["metadata"]["streamFlags"] = serde_json::json!([1]);
+        assert_eq!(
+            Profile::import_with_notes(&file.to_string())
+                .unwrap()
+                .1
+                .len(),
+            1
+        );
     }
     #[test]
     fn binding_drift_requires_review() {

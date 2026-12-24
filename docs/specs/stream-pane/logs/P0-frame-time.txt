@@ -1,0 +1,31 @@
+2026-12-23 09:26:56 load 5.33, governor powersave
+noise lines: 203 frames in 9.0 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           1.85 /   3.86 /   7.23
+  paint with GPU  14.77 /  18.42 /  24.18
+  full frame      29.33 /  38.89 /  54.83
+noise sharp: 209 frames in 9.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           2.69 /   5.02 /   7.37
+  paint with GPU  13.19 /  15.93 /  16.82
+  full frame      26.49 /  35.72 /  49.07
+noise half: 213 frames in 9.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           2.47 /   2.86 /   3.88
+  paint with GPU  11.98 /  12.71 /  14.11
+  full frame      23.61 /  27.21 /  56.03
+noise columns: 211 frames in 9.0 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           2.99 /   4.30 /   9.45
+  paint with GPU   4.81 /   5.56 /   9.56
+  full frame      11.46 /  15.40 /  43.36
+smooth lines: 211 frames in 9.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           2.63 /   5.29 /   7.54
+  paint with GPU   4.32 /   6.66 /   8.52
+  full frame      17.90 /  29.06 /  43.77
+smooth columns: 211 frames in 9.0 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           3.05 /   4.30 /   7.22
+  paint with GPU   3.25 /   5.09 /   7.68
+  full frame      10.06 /  13.83 /  38.02

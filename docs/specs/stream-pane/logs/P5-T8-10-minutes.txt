@@ -1,0 +1,2 @@
+window (s) | frames/s | layout ms: median / 95 % / highest | full frame ms | CPU | memory MB | width
+       600 |     24.7 |   3.88 /   5.05 /   8.48 |  11.81 /  14.27 /  26.10 | 29 % | 250 | 950.000

@@ -1,0 +1,17 @@
+fmt ok
+    Checking dshub v0.3.10 (.)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.60s
+     Running unittests src/lib.rs (target/debug/build/dshub/0fd5189cd688edb8/out/dshub-0fd5189cd688edb8)
+test result: ok. 217 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 24.38s
+     Running unittests src/main.rs (target/debug/build/dshub/195a94eee6d748cd/out/dshub-195a94eee6d748cd)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/conformance.rs (target/debug/build/dshub/3798eea511f54a81/out/conformance-3798eea511f54a81)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/emulator.rs (target/debug/build/dshub/a94d97c5cbca9273/out/emulator-a94d97c5cbca9273)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/slow_link.rs (target/debug/build/dshub/5c767e7e6a1c9727/out/slow_link-5c767e7e6a1c9727)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/stream.rs (target/debug/build/dshub/bdfbde64bce23195/out/stream-bdfbde64bce23195)
+test result: ok. 23 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 11.50s
+   Doc-tests dshub
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

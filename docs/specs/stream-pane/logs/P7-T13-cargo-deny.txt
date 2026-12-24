@@ -1,0 +1,3 @@
+cargo deny --locked --all-features check (cargo-deny 0.22.3, 2026-12-23): exit 0
+advisories ok, bans ok, licenses ok, sources ok
+Warnings (not errors, and not checked by the CI): duplicate versions of 16 crates.

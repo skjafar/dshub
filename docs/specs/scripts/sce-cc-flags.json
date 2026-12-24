@@ -1,0 +1,27 @@
+{
+  "dshub_stream_flags": 1,
+  "flags": {
+    "ADC": {
+      "FLAGS": [
+        { "bit": 0, "label": "Regulation" },
+        { "bit": 1, "label": "Loop on" },
+        { "bit": 2, "label": "Duty minimum" },
+        { "bit": 3, "label": "Duty maximum" },
+        {
+          "bit": 8,
+          "width": 4,
+          "label": "Setpoint",
+          "values": [
+            { "value": "0", "label": "V_PS_SETPOINT" },
+            { "value": "1", "label": "Waveform mode 1" },
+            { "value": "2", "label": "Waveform mode 2" },
+            { "value": "3", "label": "Waveform mode 3" },
+            { "value": "4", "label": "Waveform mode 4" },
+            { "value": "5", "label": "Waveform mode 5" },
+            { "value": "6", "label": "Waveform mode 6" }
+          ]
+        }
+      ]
+    }
+  }
+}

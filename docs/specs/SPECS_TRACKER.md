@@ -6,6 +6,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
+| [Stream pane](stream-pane/stream-pane.md) | Closed | 2026-12-23 | 2026-12-24 | DSHub plots and records 16 channels at 48 kHz with no loss; the check on the SCE-CC board (T12) is open |
 | [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
 | [Daughter windows draw when the main window is hidden](Done/daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
 | [Stable Plot curves](Done/plot-stable-curves/plot-stable-curves.md) | Done | 2026-12-15 | 2026-12-15 | No filled bands; curves stay the same when the view moves |
@@ -16,9 +17,16 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 ## Active specs
 
-None.
+- None.
 
 ## Done specs
+
+- **Stream pane (Closed):** a dockable pane receives the fast UDP stream of a datastream device, plots it by type and unit, shows each loss with its cause, and records the full data as raw or CSV.
+  - Sample rate in DSHub: some tens of samples/s (register polling) → 48,000 samples/s on 16 channels.
+  - 20 min with a recording: 2,618,016 packets, 0 lost, memory level at 238 MB.
+  - Drawing in the 10 s window: 25 frames/s, 95 % frame time 14 to 18 ms in 7 of 9 runs (limit 20 ms), 22 and 23 ms in 2 runs.
+  - The polling rate of the other panes (20.00 samples/s) and the idle processor time (0.016 %) do not change.
+  - Open: T12 on an SCE-CC with an ANA board; the file dialog for a raw file; a check by hand on Windows and macOS; the cause of the 2 slow runs.
 
 - **Daughter windows draw when the main window is hidden (Done):** on Wayland, the daughters drew only in a frame of the main window, so a hidden main window stopped them. Each daughter is now a deferred viewport with its own frame, and the data intake runs in `App::logic`.
   - Hyprland T1, shown daughter with the main window hidden: 0 → 23.4 frames/s.

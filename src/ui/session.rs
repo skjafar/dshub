@@ -42,6 +42,7 @@ pub enum ImportTarget {
     Map { pane: String, space: Space },
     Recording { pane: String },
     Values { pane: String, space: Space },
+    StreamFlags,
 }
 type Imports = Arc<Mutex<Vec<(ImportTarget, Result<String, String>)>>>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +116,9 @@ pub enum Undo {
     Histories(BTreeMap<(Space, u16), VecDeque<[f64; 2]>>),
 }
 pub struct Session {
+    /// The data stream. It is before the runtime: at the end of the session,
+    /// it uses the runtime to tell the device that it leaves.
+    pub stream: super::stream_pane::Live,
     pub _runtime: tokio::runtime::Runtime,
     pub app: AppHandle,
     pub tx: mpsc::UnboundedSender<Action>,
@@ -231,6 +235,7 @@ impl Session {
             let _ = commands::disconnect_device(a.state()).await;
         });
         Self {
+            stream: super::stream_pane::Live::new(runtime.handle()),
             _runtime: runtime,
             app,
             tx,

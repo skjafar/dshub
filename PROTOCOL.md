@@ -6,6 +6,8 @@ This document describes what devices running the datastream library actually sen
 
 All multi-byte fields are **little-endian** unless stated otherwise.
 
+A device with datastream library 0.4.0.0 can also send a continuous stream of samples over UDP. That is a separate protocol with its own port and version: see [Stream protocol](#stream-protocol).
+
 ---
 
 ## Transports
@@ -14,6 +16,7 @@ All multi-byte fields are **little-endian** unless stated otherwise.
 |-----------|--------------|------|
 | UDP | 2011 (`DS_UDP_PORT`) | Discovery and data, on the same socket |
 | TCP | 2009 (`DS_TCP_PORT`) | Data |
+| UDP | 2012 (`DS_STREAM_PORT`) | Optional sample stream, see [Stream protocol](#stream-protocol) |
 | TCP | 2013 (`DS_CLI_PORT`) | Optional text CLI (`DS_CLI_ENABLE`, off by default); not used by DSHub |
 
 Ports are build-time settings; the device reports its TCP and UDP data ports in its discovery response.
@@ -249,6 +252,18 @@ Every multi-byte field is little-endian, except the discovery IP address, which 
 
 ---
 
+## Stream protocol
+
+The sample stream has its own document in the library: [stream-protocol.md](https://github.com/skjafar/datastream/blob/42e4912/docs/stream-protocol.md), protocol version 1. At this commit, it is on the library branch `ds/udp-streaming`. This document does not repeat it. The main facts:
+
+- The host sends DESCRIBE, SUBSCRIBE, RENEW, UNSUBSCRIBE and STATUS to UDP port 2012. The device sends the data to the address and the port of the subscriber.
+- A device has one subscriber at a time. The subscription ends if the host does not renew its lease.
+- A subscription does not need Control, and it does not use the TCP or UDP data connection.
+
+DSHub implements it in [src/backend/stream/](src/backend/stream/). `tests/stream-vectors.json` has byte vectors from the device core of the library.
+
+---
+
 ## Compatibility notes
 
 DSHub v0.3.10 and the bundled emulator follow this document. Remaining limits and firmware requirements:
@@ -268,6 +283,7 @@ DSHub v0.3.10 and the bundled emulator follow this document. Remaining limits an
 - Firmware library: datastream 0.3.3.1 (`include/datastream.h`, `src/datastream.c`, `src/dsTCP.c`, `src/dsUDP.c`)
 - Rust constants: [src/backend/types.rs](src/backend/types.rs)
 - TCP/UDP communicator: [src/backend/communicator.rs](src/backend/communicator.rs)
+- Sample stream: [src/backend/stream/](src/backend/stream/)
 - Discovery scanner: [src/backend/scanner.rs](src/backend/scanner.rs)
 - Python constants and the CNC catalogue: [emulator/dshub_emulator.py](emulator/dshub_emulator.py)
 - Emulator guide: [emulator/README.md](emulator/README.md)

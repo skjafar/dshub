@@ -14,6 +14,7 @@ mod review;
 mod session;
 #[cfg(feature = "native-smoke")]
 mod smoke;
+mod stream_pane;
 mod table_fit;
 mod theme;
 mod toasts;
@@ -38,15 +39,16 @@ pub enum PaneKind {
     Plot,
     Dashboard,
     MapEditor,
+    Stream,
 }
 impl PaneKind {
     pub fn singleton(self) -> bool {
         matches!(
             self,
-            Self::Overview | Self::Inspector | Self::Log | Self::MapEditor
+            Self::Overview | Self::Inspector | Self::Log | Self::MapEditor | Self::Stream
         )
     }
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Overview,
         Self::Registers,
         Self::Parameters,
@@ -57,6 +59,7 @@ impl PaneKind {
         Self::Plot,
         Self::Dashboard,
         Self::MapEditor,
+        Self::Stream,
     ];
     pub fn title(self) -> &'static str {
         match self {
@@ -70,6 +73,7 @@ impl PaneKind {
             Self::Plot => "Plot",
             Self::Dashboard => "Dashboard",
             Self::MapEditor => "Map Editor",
+            Self::Stream => "Stream",
         }
     }
 }
@@ -140,6 +144,9 @@ pub struct Pane {
     pub cursors: Option<[f64; 2]>,
     /// Dashboard panes: stretch the dashboard to the pane's width when viewing.
     pub fit_width: bool,
+    /// Stream pane: the settings of the stream and of the plots.
+    #[serde(skip_serializing_if = "stream_pane::Settings::is_default")]
+    pub stream: stream_pane::Settings,
 }
 impl Default for Pane {
     fn default() -> Self {
@@ -180,6 +187,7 @@ impl Pane {
             values: None,
             cursors: None,
             fit_width: false,
+            stream: Default::default(),
         }
     }
 }
@@ -1919,7 +1927,8 @@ fn guide(ui: &mut egui::Ui) {
         ("2", "Take Control", "Writes and commands need Control on this connection. The toolbar shows who holds it."),
         ("3", "Inspect", "Registers, Parameters and System Registers list every entry of the Profile's maps. Type in the Write column and press Enter to write; select a row for the Inspector. Save values and Restore values keep chosen entries in a file and write them back by name."),
         ("4", "Monitor", "Plot traces from any entry: link Plots in time, average a trace, show Stats and place cursors over a span. Or build Dashboards; dashboard edits apply on Save, and Revert discards them. Map edits that move entries ask for binding review before widgets read or write again."),
-        ("5", "Arrange", "Drag tabs to split panes. Right-click a tab to move it to its own window or focus it. Save layouts as Workspaces."),
+        ("5", "Stream", "Open a Stream pane for a device that sends its samples over UDP. Describe reads the channels, and Start plots them. Lines stop at each loss. Record writes all samples to a raw file or a CSV file."),
+        ("6", "Arrange", "Drag tabs to split panes. Right-click a tab to move it to its own window or focus it. Save layouts as Workspaces."),
     ] {
         ui.horizontal_top(|ui| {
             ui.label(RichText::new(step).monospace().color(palette.accent));
@@ -2225,6 +2234,8 @@ impl eframe::App for Desktop {
         let ctx = &ui.ctx().clone();
         #[cfg(feature = "native-smoke")]
         let pass_started = smoke::probe::now();
+        #[cfg(feature = "native-smoke")]
+        smoke::probe::full_frame(ui, _frame);
         self.frame_count += 1;
         // A `/` of the last main pass applies until this pass. The daughter
         // windows draw in their own frames, after the main pass.
@@ -2238,7 +2249,7 @@ impl eframe::App for Desktop {
                 .unwrap_or(25);
             if self.frame_count > after && !self.screenshot_requested {
                 #[cfg(feature = "native-smoke")]
-                if std::env::var_os("DSHUB_SMOKE_SCENE").is_some() {
+                if std::env::var("DSHUB_SMOKE_SCENE").is_ok_and(|s| s != "stream") {
                     assert!(
                         self.session.connected(),
                         "native smoke test failed to connect to emulator"
@@ -2692,6 +2703,19 @@ impl Desktop {
             touched || !closed.is_empty() || !added.is_empty() || !moved.is_empty();
         self.touched |= touched || !closed.is_empty();
         self.touched |= apply_pass(&mut self.saved, moved, added, closed);
+        if let Some(e) = self.session.stream.recording_failure() {
+            self.session.toast(Role::Error, e);
+        }
+        // The stream stops with its pane, also after a change of the Workspace.
+        if self.session.stream.started() && !has_pane(&self.saved, PaneKind::Stream) {
+            if self.session.stream.recording() {
+                self.session.toast(
+                    Role::Warn,
+                    "The recording of the stream ended, because the Stream pane is closed",
+                );
+            }
+            self.session.stream.stop();
+        }
         let windows = &self.saved.windows;
         self.session.retain_windows(|id| {
             matches!(id, "main" | "plots") || windows.iter().any(|w| w.id == id)
@@ -2805,6 +2829,10 @@ impl App {
     }
 }
 impl eframe::App for App {
+    #[cfg(feature = "native-smoke")]
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        smoke::probe::pointer(input);
+    }
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         Self::lock(&self.desktop).logic(ctx, frame);
     }
@@ -2814,6 +2842,9 @@ impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         Self::lock(&self.desktop).save(storage);
     }
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        Self::lock(&self.desktop).session.stream.close();
+    }
     fn auto_save_interval(&self) -> std::time::Duration {
         Self::lock(&self.desktop).auto_save_interval()
     }
@@ -2822,6 +2853,13 @@ impl PartialEq for Pane {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
     }
+}
+
+/// True if a window has a pane of this kind.
+fn has_pane(saved: &Saved, kind: PaneKind) -> bool {
+    std::iter::once(&saved.dock)
+        .chain(saved.windows.iter().map(|w| &w.dock))
+        .any(|dock| dock.iter_all_tabs().any(|(_, p)| p.kind == kind))
 }
 
 fn draw_dock(

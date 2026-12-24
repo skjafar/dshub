@@ -1,0 +1,16 @@
+    Finished `release` profile [optimized] target(s) in 7m 26s
+     Running unittests src/lib.rs (target/release/build/dshub/b45abc156914cbe9/out/dshub-b45abc156914cbe9)
+
+running 1 test
+receive: 5.25269ms for each second of stream
+memory: 100829696 bytes after 40 s
+snapshot: 22.275µs
+window 0.1 s: all columns 1.612227ms, the next frame 6.255µs
+window 1 s: all columns 4.96725ms, the next frame 20.625µs
+window 2 s: all columns 4.93235ms, the next frame 28.064µs
+window 10 s: all columns 5.433678ms, the next frame 18.176µs
+window 30 s: all columns 2.345011ms, the next frame 10.669µs
+test backend::stream::store::tests::stream_store_speed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 193 filtered out; finished in 0.45s
+

@@ -1,0 +1,20 @@
+# A speed test of egui_plot lines. It is not part of the DSHub package.
+# Keep the versions of eframe and egui_plot the same as in DSHub.
+[workspace]
+
+[package]
+name = "plot_frame_bench"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "persistence", "x11", "wayland", "accesskit"] }
+egui_plot = "0.39"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "fs", "io-util"] }
+socket2 = "0.6"
+
+[profile.release]
+lto = "thin"
+strip = true

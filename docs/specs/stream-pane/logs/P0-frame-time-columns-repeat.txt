@@ -1,0 +1,22 @@
+columns, with the receiver of the full stream in the same process, 4 MB requested
+load 3.587890625
+noise columns: 350 frames in 15.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           3.14 /   4.48 /   8.86
+  paint with GPU   4.89 /   7.04 /   9.31
+  full frame      11.91 /  15.76 /  22.81
+  receiver: 32873 packets, 0 lost, buffer 8388608 bytes; time between packets (ms)   0.01 /   1.34 /   6.99
+load 2.9462890625
+smooth columns: 347 frames in 15.0 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           3.08 /   4.42 /   7.36
+  paint with GPU   3.29 /   5.64 /  10.60
+  full frame      10.31 /  14.14 /  22.29
+  receiver: 32836 packets, 0 lost, buffer 8388608 bytes; time between packets (ms)   0.01 /   1.36 /  13.84
+load 2.87158203125
+noise columns: 348 frames in 15.1 s, window 950 x 1029
+  (ms)           median /    95 % / highest
+  layout           3.05 /   4.59 /   9.05
+  paint with GPU   4.89 /   7.37 /   9.78
+  full frame      11.94 /  16.33 /  37.96
+  receiver: 32891 packets, 0 lost, buffer 8388608 bytes; time between packets (ms)   0.01 /   1.36 /   7.35

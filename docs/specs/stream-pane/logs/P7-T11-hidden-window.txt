@@ -1,0 +1,6 @@
+phase  | seconds | main frames/s | Stream frames/s | longest time between Stream frames, ms
+before |    10.0 |          20.0 |            41.1 | 61
+hidden |    59.9 |           0.0 |            45.1 | 47
+after  |     9.9 |          20.0 |            29.7 | 46
+181731 packets, 3998082 frames (83.3 s), lost 0 packets, missing 0 frames
+picture: logs/P7-T11-daughter.png

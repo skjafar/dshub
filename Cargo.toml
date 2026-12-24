@@ -19,6 +19,10 @@ egui-phosphor = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "fs", "io-util"] }
+# The size of the UDP receive buffer; Tokio cannot set it.
+socket2 = "0.6"
+# The free disk space, for a recording of the stream.
+fs4 = "1.1.1"
 log = "0.4"
 env_logger = "0.11"
 rfd = "0.18"

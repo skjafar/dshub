@@ -1,0 +1,18 @@
+before:
+test ui::stream_pane::tests::new_data_asks_for_one_frame ... FAILED
+
+failures:
+
+--
+thread 'ui::stream_pane::tests::new_data_asks_for_one_frame' (316570) panicked at src/ui/stream_pane.rs:2087:13:
+a second frame for the same data
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+error: test failed, to rerun pass `--lib`
+after:
+test ui::stream_pane::tests::new_data_asks_for_one_frame ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 215 filtered out; finished in 0.00s
+

@@ -51,6 +51,7 @@ Windows uses the MSVC Rust toolchain and Visual Studio C++ build tools. macOS us
 4. Use Registers, Parameters and System Registers to search, read, refresh and inspect values. System registers are read-only. Tables show each entry in its declared type (DEFAULT view) or in decimal, hexadecimal or binary, with engineering units when the map declares scale and offset. A status icon shows beside a value that has a problem; hover it to see the problem. Right-click a row to read it, plot it, or copy its name or value. In a narrow pane, the **More** menu holds the toolbar actions. Read/write entries have a Write column: type a value and press Enter to send it, or Esc to discard it. The field keeps the keyboard after sending (after the confirmation, if it asks), so the next value can be typed and sent straight away. The field stays outlined while its value is unsent, refused or unacknowledged, or when the device reads back something other than what was sent; hover it for the reason. Dashboard write fields work the same way. Double-click a column divider to fit the column to its contents. **Save values…** in the Registers and Parameters panes reads the entries you tick from the device and saves them to a `.dshub-values` file; **Restore values…** matches a file's entries by name, so a later firmware build with moved addresses still restores. The preview flags entries whose address or type changed (unticked until you tick them, and listed again before sending), skips missing and read-only entries and values the device already holds, and shows each write's outcome.
 5. Add traces from a data pane to a Plot. Choose its time window from the list or type one in **Custom** (`45 min`, `2 h`, up to 7 days), and how often it reads its traces with **Sampling** (Preferences › Data sets the default **Plot sampling time**, apart from the **Widget sampling time** dashboards use; when the device answers less often than a Plot asks, the Plot shows the rate it gets); DSHub keeps every sample the longest open window shows. Each Plot lists only its own traces; **Add trace…** offers those other Plots use, and × removes a trace from that Plot alone. Tick **Link time** on Plots that should line up: linked Plots, in any window, share one time axis, window, Pause and Follow live, and hovering one shows the crosshair read-out at the same moment in the others. **Stats** adds a table under the chart with each trace's current value, minimum, maximum, mean, peak-to-peak, standard deviation and sample count over the visible time, computed from every recorded sample; the **Σ** beside each trace in the trace row puts that trace in the table or takes it out. The table fills the pane with columns whose width changes only with the pane, not with the values; values show up to the decimals set in Preferences › Data (default 6), fewer, down to 2, when they would not fit. **Cursors** places two cursors, A and B, to drag over a span: the table then covers that span and adds each trace's value at A, at B and their difference. Linked Plots share their cursors. **Avg** beside a trace draws its moving average over a number of samples, starting once the first full window of samples exists, and its statistics leave out the samples before that; **Show raw** adds the raw samples faintly behind it, and the Stats table lists each line drawn. Plots show a legend at the top left and a crosshair read-out of every trace, pause, export PNG or CSV, and record every reading to CSV for later replay.
 6. Configure a Dashboard with readouts, gauges, indicators, controls, tables, alarms, containers, mini-plots and plain text labels on a snapping grid. Dashboard edits are a draft: changed widgets are outlined until **Save** (or **Ctrl+S**), and **Revert** discards them. Built-in dashboards are read-only and updated with DSHub; **Duplicate to edit** makes your own copy. **Fit width** stretches a dashboard across its pane. A Dropdown with a bit mask changes only those bits of a bitmask entry and keeps the rest as last read; it waits for the device to read back an earlier write before offering another.
+7. Open a **Stream** pane for a device that sends its samples over UDP, such as SCE-CC with 16 channels at 48 kHz. See [Fast data stream](#fast-data-stream).
 
 Press **Ctrl+K** for the command palette, **/** to focus search and **Ctrl +** / **Ctrl −** to scale the interface (also in Preferences). Ctrl+scroll and a touchpad pinch also scale the interface. In a Plot, scroll zooms the time axis and Shift+scroll zooms the value axis. The top bar shows if this session has Control, and the number of writes that are pending, that have no acknowledgement, or that the device refused. The status bar shows the round-trip time, requests per second, and a warning when polling asks for more than the device answers.
 
@@ -64,6 +65,28 @@ Profiles own maps, metadata, commands and dashboards. **Manage Profiles** create
 
 Workspaces retain named pane arrangements and daughter windows per Profile. Each Profile is stored as its own JSON file in the application data folder; preferences, current layouts, Workspaces, window geometry and plot definitions are saved after changes and on normal exit. Connection sockets, device readings, pending operations and plot samples are never restored. Warnings, errors and crash reports go to a log folder (Preferences > Logging > Open log folder).
 
+## Fast data stream
+
+The Stream pane receives the continuous UDP stream of a device, plots it live and shows each loss. It does not need Control, and it is independent of the register connection.
+
+1. Open **Panes** > **Stream**. Enter the address of the device, or leave the field empty to use the address of the session. The default port is 2012.
+2. Select **Describe**. DSHub reads the sources, the channels, the units and the sample rate from the device.
+3. Select the source and the channels. **PICK** sends one of each N samples, and **MEAN** sends the mean of each N samples.
+4. Select **Start**. To change these settings during a stream, select **Apply**. This starts a new stream.
+
+DSHub makes one plot for each type and unit. Integer flags show as lanes at the bottom. **Names** gives names to the bits, and the Profile keeps them. For SCE-CC, import [sce-cc-flags.json](docs/specs/scripts/sce-cc-flags.json) with **Names** > **Import…**.
+
+The lines stop at each loss, and a marker gives the cause and the number of frames. **Pause** stops only the plots. DSHub keeps 30 s of all samples, and the lowest and highest values of the last 10 minutes.
+
+**Record** writes the full stream to the recordings folder:
+
+- **Record raw data** makes a small `.dsraw` file (3.2 MB/s for 16 channels at 48 kHz). **Convert the last recording to CSV** and **Convert a raw file to CSV…** make a CSV from it.
+- **Record CSV** writes engineering values directly (8 MB/s for the same stream).
+
+A loss shows as a jump of `index` in the CSV. The stream settings are locked during a recording, and DSHub refuses to close the pane. The recording stops when less than 1 GB is free on the disk.
+
+A device sends its stream to one host at a time. If the pane shows a warning about the receive buffer, follow the remedy in the warning.
+
 ## Without hardware
 
 ```sh
@@ -71,6 +94,12 @@ python3 emulator/dshub_emulator.py
 ```
 
 Connect to `127.0.0.1`, select the CNC Profile and Take Control. The emulator implements discovery, TCP/UDP, register and parameter operations, CNC commands and simulated motion. See [emulator/README.md](emulator/README.md) and [PROTOCOL.md](PROTOCOL.md).
+
+The emulator has no sample stream. For the Stream pane, start the test device, and enter the address `127.0.0.1:2012`:
+
+```sh
+cargo run --locked --example stream_device -- 2012
+```
 
 ## Validation
 
@@ -83,7 +112,7 @@ cargo test --locked --test emulator -- --ignored
 cargo test --locked --test conformance -- --ignored
 ```
 
-An opt-in native smoke fixture renders panes against the emulator with real device control and daughter windows: `bash tests/native-smoke.sh` for all eighteen scenes, or name scenes (`bash tests/native-smoke.sh registers editor`). See [the migration notes](docs/egui-migration.md) for details and validation limits.
+An opt-in native smoke fixture renders panes against the emulator with real device control and daughter windows: `bash tests/native-smoke.sh` for all twenty scenes, or name scenes (`bash tests/native-smoke.sh registers editor`). See [the migration notes](docs/egui-migration.md) for details and validation limits.
 
 ## Source layout
 
@@ -92,11 +121,13 @@ An opt-in native smoke fixture renders panes against the emulator with real devi
 | `src/main.rs` | Native desktop entry point |
 | `src/lib.rs` | Library crate shared by the binary, tests and examples |
 | `src/ui/` | egui shell, panes, dashboard widgets, review, Profile store and session actor |
+| `src/ui/stream_pane.rs` | Stream pane |
 | `src/ui/values.rs` | Saving and restoring register and parameter values |
 | `src/model.rs` | Maps, Profiles, bindings, typed values and persistent domain models |
 | `src/profile_compat.rs` | Version-one Profile/dashboard file compatibility |
 | `src/map_files.rs` | Firmware header and command-map import/export |
 | `src/backend/` | Existing Rust commands, communicator, discovery, polling and protocol types adapted to run without Tauri |
+| `src/backend/stream/` | Sample stream: protocol, receiver, sample store and recording |
 | `src/runtime.rs` | Bounded in-process backend event bridge |
 | `src/cnc_dashboard.rs` | Bundled CNC operator dashboards |
 | `src/showcase_dashboard.rs` | Default Profile widget showcase |
@@ -106,7 +137,9 @@ An opt-in native smoke fixture renders panes against the emulator with real devi
 | `emulator/` | Python CNC device emulator |
 | `tests/emulator.rs` | Real TCP/UDP integration test |
 | `tests/conformance.rs` | Replays `tests/protocol-vectors.json` against the emulator |
+| `tests/stream.rs` | Sample stream against the test device; `tests/stream-vectors.json` has the byte vectors |
 | `tests/native-smoke.sh` | Native rendering smoke scenes |
+| `examples/stream_device.rs` | Test device for the sample stream |
 | `examples/export_profile.rs` | Portable Profile fixture export / re-export |
 | `packaging/` | Linux desktop entry and macOS app bundle |
 | `aur-bin/` | Arch Linux `dshub-bin` recipe |

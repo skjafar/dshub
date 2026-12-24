@@ -1,0 +1,21 @@
+a_still_pointer_over_a_stream_plot_asks_for_no_frame, 3 runs each
+== before the correction
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... FAILED
+assertion `left == right` failed: frames of 50 that ask for one more frame
+  left: 14
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 4.08s
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... FAILED
+assertion `left == right` failed: frames of 50 that ask for one more frame
+  left: 23
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 3.98s
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... FAILED
+assertion `left == right` failed: frames of 50 that ask for one more frame
+  left: 22
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 4.54s
+== after the correction
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 218 filtered out; finished in 5.32s
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 218 filtered out; finished in 3.80s
+test ui::tests::a_still_pointer_over_a_stream_plot_asks_for_no_frame ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 218 filtered out; finished in 4.10s

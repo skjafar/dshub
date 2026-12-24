@@ -1,0 +1,265 @@
+   Compiling dshub v0.3.10 (.)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.62s
+     Running unittests src/lib.rs (target/debug/build/dshub/cd2acfd9d458b7a6/out/dshub-cd2acfd9d458b7a6)
+
+running 201 tests
+test backend::commands::tests::reconnect_jitter_stays_within_twenty_percent ... ok
+test backend::communicator::tests::a_refused_read_is_not_a_valid_reading ... ok
+test backend::communicator::tests::a_refused_write_is_not_reported_as_a_successful_one ... ok
+test backend::communicator::tests::a_response_for_another_operation_is_rejected ... ok
+test backend::communicator::tests::accepts_a_response_for_the_requested_address ... ok
+test backend::communicator::tests::address_is_checked_for_every_register_and_parameter_command ... ok
+test backend::communicator::tests::commands_without_a_meaningful_echo_are_accepted ... ok
+test backend::communicator::tests::read_packet_is_eight_bytes_little_endian_with_zero_value ... ok
+test backend::communicator::tests::rejects_a_response_for_a_different_address ... ok
+test backend::communicator::tests::rejects_a_truncated_frame ... ok
+test backend::communicator::tests::successful_reads_and_writes_are_logged_by_their_origin ... ok
+test backend::commands::tests::the_rate_limit_holds_for_concurrent_callers ... ok
+test backend::communicator::tests::sys_command_packet_puts_the_command_in_the_address_field ... ok
+test backend::communicator::tests::system_register_reads_accept_the_older_echoed_status ... ok
+test backend::communicator::tests::write_packet_carries_a_signed_value ... ok
+test backend::communicator::tests::the_success_codes_this_protocol_uses_are_not_zero ... ok
+test backend::poll::tests::different_sources_at_the_same_numeric_address_are_distinct ... ok
+test backend::poll::tests::fastest_interval_is_the_minimum_requested ... ok
+test backend::poll::tests::fastest_interval_of_no_subscribers_is_none ... ok
+test backend::poll::tests::several_subscribers_to_one_address_still_produce_one_entry_at_the_fastest_rate ... ok
+test backend::poll::tests::subscribing_floors_the_interval_at_the_minimum ... ok
+test backend::poll::tests::the_first_subscriber_names_the_address ... ok
+test backend::poll::tests::unsubscribing_an_unknown_or_already_removed_id_is_safe ... ok
+test backend::poll::tests::unsubscribing_reverts_the_fastest_interval_to_what_remains ... ok
+test backend::scanner::tests::a_device_on_this_machine_claiming_loopback_is_reached_on_loopback ... ok
+test backend::scanner::tests::a_reply_is_reached_at_its_source_not_the_address_it_claims ... ok
+test backend::scanner::tests::mac_address_precedes_the_reserved_field ... ok
+test backend::scanner::tests::reported_ports_are_preserved ... ok
+test backend::commands::tests::heartbeat_sends_its_first_request_without_waiting_for_an_interval ... ok
+test backend::poll::tests::an_unanswered_poll_is_not_queued_again ... ok
+test backend::stream::protocol::tests::replies_and_data_agree_with_the_reference_client ... ok
+test backend::stream::protocol::tests::requests_have_the_bytes_of_the_reference_client ... ok
+test backend::stream::protocol::tests::values_that_the_protocol_does_not_permit_are_errors ... ok
+test backend::stream::receiver::tests::a_gap_and_a_lost_packet_are_separate ... ok
+test backend::stream::receiver::tests::a_gap_of_the_device_is_skipped_frames ... ok
+test backend::stream::receiver::tests::a_jump_of_the_sequence_is_a_lost_packet ... ok
+test backend::stream::receiver::tests::an_index_that_goes_back_is_a_new_time_line ... ok
+test backend::stream::receiver::tests::late_and_double_packets_are_dropped ... ok
+test backend::stream::receiver::tests::packets_lost_before_the_first_one_are_counted ... ok
+test backend::stream::receiver::tests::packets_with_no_loss_have_no_break ... ok
+test backend::stream::store::tests::a_late_descriptor_gives_the_scale_of_the_frames_before_it ... ok
+test backend::stream::store::tests::a_line_stops_at_a_break_only ... ok
+test backend::stream::store::tests::an_index_that_goes_back_starts_after_the_old_data ... ok
+test backend::stream::protocol::tests::a_cut_or_long_datagram_is_an_error ... ok
+test backend::stream::store::tests::columns_agree_with_a_scan_of_all_samples ... ok
+test backend::stream::protocol::tests::random_datagrams_do_not_panic ... ok
+test backend::stream::store::tests::memory_has_a_limit_and_a_paused_view_does_not_change ... ok
+test backend::stream::store::tests::stream_store_speed ... ignored, speed test: run in a release build
+test cnc_dashboard::tests::bundled_panels_bind_every_control_to_the_cnc_contract ... ok
+test cnc_dashboard::tests::bundled_panels_fit_the_canvas_without_overlap ... ok
+test dashboard_kit::tests::rows_and_columns_place_without_overlap ... ok
+test map_files::tests::commands_map_roundtrips_descriptions ... ok
+test map_files::tests::firmware_header_roundtrip_preserves_addresses_and_access ... ok
+test model::parse_tests::bit_fields_change_only_their_bits ... ok
+test model::parse_tests::comments_and_non_ascii_text_are_handled_per_character ... ok
+test model::parse_tests::default_format_shows_each_entry_in_its_declared_type ... ok
+test model::parse_tests::engineering_scaling_round_trips_and_limits_are_checked ... ok
+test model::parse_tests::extreme_floats_use_exponent_notation_and_round_trip ... ok
+test model::parse_tests::invalid_declarations_quote_the_offending_text ... ok
+test model::parse_tests::parsed_maps_are_shared_and_indexed ... ok
+test model::parse_tests::recent_devices_are_unique_newest_first_and_bounded ... ok
+test model::parse_tests::text_enums_keep_their_portable_spelling ... ok
+test model::tests::binding_drift_requires_review ... ok
+test model::tests::digits_group_in_threes_and_leave_other_text_alone ... ok
+test model::tests::float_and_unsigned_roundtrip ... ok
+test model::tests::former_encoder_displays_and_threshold_coloured_buttons_convert_on_load ... ok
+test model::tests::former_led_indicators_load_as_state_leds ... ok
+test backend::stream::store::tests::old_data_comes_from_the_blocks ... ok
+test model::tests::map_rejects_duplicate_overflow_and_invalid_declaration ... ok
+test model::tests::maps_respect_boundary_and_arrays ... ok
+test model::tests::one_line_widgets_shrink_to_one_line_of_text ... ok
+test model::tests::imported_profiles_ask_before_acting_and_report_skipped_sections ... ok
+test model::tests::threshold_colours_are_optional ... ok
+test profile_compat::tests::all_widget_kinds_roundtrip_through_the_version_one_dashboard_shape ... ok
+test profile_compat::tests::an_explicitly_unknown_snapshot_is_not_implicitly_rebound ... ok
+test profile_compat::tests::dropdown_bit_masks_survive_both_formats ... ok
+test model::tests::profiles_roundtrip_and_shipped_maps_parse ... ok
+test profile_compat::tests::led_indicators_import_as_state_leds_and_colours_travel ... ok
+test profile_compat::tests::scaled_readouts_and_button_styles_survive_the_former_format ... ok
+test runtime::tests::a_burst_of_events_wakes_the_interface_once_per_drain ... ok
+test profile_compat::tests::labels_travel_only_in_native_dashboards ... ok
+test showcase_dashboard::tests::showcase_has_every_kind_and_valid_bindings ... ok
+test ui::canvas_edit::tests::nudge_remove_snap_and_undo ... ok
+test ui::canvas_layout::insertion_tests::blocked_side_insert_resists_without_displacing_items ... ok
+test ui::canvas_layout::insertion_tests::free_side_insert_keeps_neighbors_fixed ... ok
+test ui::canvas_layout::insertion_tests::previews_do_not_move_neighbors_and_only_above_commit_pushes_down ... ok
+test ui::canvas_layout::resize_tests::resize_moves_neighbor_only_by_required_distance_on_either_axis ... ok
+test ui::canvas_layout::side_insertion_tests::insertion_moves_only_the_neighbor_that_has_side_space ... ok
+test ui::canvas_layout::snap_tests::refinement_soft_snap_can_be_overridden ... ok
+test ui::canvas_layout::tests::insertion_pushes_siblings_and_containers_without_overlap ... ok
+test ui::canvas_layout::tests::transfer_between_containers_and_back_preserves_widget_and_prevents_cycles ... ok
+test ui::clock::tests::formats_have_fixed_widths ... ok
+test ui::colors::tests::cached_and_failed_reads_never_appear_healthy ... ok
+test ui::colors::tests::only_values_that_need_attention_get_a_status_icon ... ok
+test ui::colors::tests::status_colours_are_readable_and_differ_in_brightness ... ok
+test runtime::tests::a_full_queue_sheds_telemetry_but_keeps_state_transitions ... ok
+test ui::map_table::bit_name_tests::bit_names_show_in_bit_order_and_flag_a_bit_named_twice ... ok
+test ui::map_table::reorder_tests::refinement_map_reordering_cannot_cross_access_boundary ... ok
+test ui::map_table::tests::table_edits_generate_maps_and_headers_with_arrays_and_access ... ok
+test ui::palette::tests::palette_matches_every_word_across_label_and_detail ... ok
+test ui::panes::crosshair_tests::crosshair_picks_the_sample_closest_in_time ... ok
+test ui::panes::crosshair_tests::csv_cells_are_quoted_and_never_formulas ... ok
+test ui::panes::packet_tests::packet_fields_decode_requests_and_responses ... ok
+test ui::panes::span_tests::windows_are_labelled_in_hours_minutes_and_seconds ... ok
+test ui::fonts::tests::bundled_fonts_cover_all_ui_symbols ... ok
+test ui::profile_store::tests::unreadable_profiles_are_set_aside_not_lost ... ok
+test ui::recording::tests::recordings_parse_into_sorted_tracks ... ok
+test ui::table_fit::tests::divider_ids_match_the_table_resize_handles ... ok
+test ui::profile_store::tests::profiles_round_trip_in_order_and_deletions_remove_files ... ok
+test ui::tests::a_closed_daughter_removes_itself_with_no_main_pass ... ok
+test ui::tests::a_dashboard_too_wide_for_its_pane_wraps_and_is_restored ... ok
+test ui::tests::a_hold_in_one_window_is_not_reset_by_another ... ok
+test ui::tests::a_pass_of_one_window_keeps_the_histories_of_the_others ... ok
+test ui::table_fit::tests::double_clicking_a_divider_fits_the_column ... ok
+test backend::stream::store::tests::finished_columns_are_the_same_as_new_ones ... ok
+test ui::tests::a_plot_says_when_it_samples_slower_than_asked ... ok
+test ui::tests::a_plot_can_set_its_own_sampling_time ... ok
+test ui::tests::an_edited_built_in_is_kept_beside_its_replacement_once ... ok
+test ui::tests::autosave_ignores_hover_but_not_clicks_or_keys ... ok
+test ui::tests::a_right_click_on_a_row_offers_its_actions ... ok
+test ui::tests::averaged_traces_draw_and_list_what_is_shown ... ok
+test ui::tests::a_zoomed_plot_draws_only_what_is_visible ... ok
+test ui::tests::bit_mask_dropdowns_rewrite_only_their_bits ... ok
+test ui::tests::binding_picker_search_selects_the_matching_register ... ok
+test ui::tests::built_in_dashboards_are_changed_on_a_copy ... ok
+test ui::tests::button_command_is_chosen_from_the_profile_list_or_typed ... ok
+test ui::tests::buttons_and_containers_can_be_dragged_without_dispatching_commands ... ok
+test ui::tests::bundled_cnc_dashboards_render_offline_and_with_feedback ... ok
+test ui::tests::changing_connections_cancels_old_write_confirmations ... ok
+test ui::tests::choosing_an_entry_fills_the_unit_from_the_map ... ok
+test ui::tests::cleared_plot_samples_come_back_ahead_of_newer_ones ... ok
+test backend::commands::tests::udp_connect_fails_when_no_device_answers ... ok
+test ui::tests::connection_endpoints_prefer_explicit_then_reported_ports ... ok
+test ui::tests::canvas_drag_resize_and_configuration_keep_geometry_live ... ok
+test ui::tests::built_in_dashboard_widgets_fit_their_boxes ... ok
+test ui::tests::commands_and_board_types_have_their_own_tabs ... ok
+test ui::tests::dashboard_cards_wrap_in_rows_and_keep_vertical_content ... ok
+test ui::tests::disabled_controls_say_why ... ok
+test ui::tests::duplicated_profiles_get_unused_names ... ok
+test ui::tests::cursors_switch_stats_to_their_span_and_drag ... ok
+test ui::tests::fit_width_stretches_for_drawing_and_restores_the_saved_layout ... ok
+test ui::tests::dashboard_edits_stay_in_a_draft_until_saved_or_reverted ... ok
+test ui::tests::histories_are_kept_only_for_plotted_addresses ... ok
+test ui::tests::history_keeps_what_the_longest_plot_window_shows ... ok
+test ui::tests::holding_confirm_sends_a_critical_command ... ok
+test ui::tests::hidden_traces_do_not_set_the_vertical_range ... ok
+test ui::tests::ctrl_s_in_the_main_window_saves_the_drafts_of_a_daughter ... ok
+test ui::tests::map_table_renders_separate_rows_without_changing_unedited_source ... ok
+test ui::tests::moving_average_covers_the_span_and_starts_with_the_data ... ok
+test ui::tests::nested_and_hidden_bindings_are_in_review_count ... ok
+test ui::tests::linked_plots_share_time_settings_and_crosshair ... ok
+test ui::tests::pane_requests_of_a_daughter_apply_with_no_main_pass ... ok
+test ui::tests::plot_history_changes_are_logged_when_enabled ... ok
+test ui::tests::map_editor_add_and_save_updates_profile ... ok
+test ui::tests::plot_sampling_is_separate_and_carried_over_from_older_settings ... ok
+test ui::tests::plot_stats_use_every_sample_in_the_span ... ok
+test ui::tests::plot_panes_select_traces_independently ... ok
+test ui::tests::plot_windows_keep_extremes_when_thinned ... ok
+test ui::tests::every_pane_and_widget_renders_with_live_and_offline_state ... ok
+test ui::tests::opening_details_without_editing_leaves_the_draft_unchanged ... ok
+test ui::tests::recent_sample_spacing_is_measured_while_samples_arrive ... ok
+test ui::tests::plot_windows_apply_to_the_view_and_can_be_typed ... ok
+test ui::tests::refinement_startup_resets_dashboard_editing ... ok
+test ui::tests::removed_widgets_and_traces_can_be_restored_in_place ... ok
+test ui::tests::pointer_drag_reparents_widgets_and_hover_x_removes_them ... ok
+test ui::tests::profiles_name_their_boards_and_the_session_knows_the_connected_one ... ok
+test ui::tests::resizing_keeps_neighbors_fixed_until_release ... ok
+test ui::tests::refinement_map_rows_drag_within_access_sections ... ok
+test ui::tests::save_and_restore_preserves_native_layout_profiles_and_windows ... ok
+test ui::tests::restoring_a_moved_value_warns_then_writes_it ... ok
+test ui::tests::settings_saved_before_the_showcase_gain_it_once_after_profile_files_load ... ok
+test ui::tests::settings_saved_before_versioning_migrate_to_the_current_schema ... ok
+test ui::tests::saving_a_map_draft_preserves_concurrent_dashboard_changes ... ok
+test ui::tests::row_buttons_move_and_remove_entries_within_their_access_group ... ok
+test ui::tests::scrolling_on_a_following_plot_narrows_its_time_window ... ok
+test ui::tests::short_lines_past_the_fourth_trace_stay_dashed ... ok
+test ui::tests::stored_bundled_dashboards_gain_the_current_layout_once ... ok
+test ui::tests::subscriptions_merge_the_windows_and_a_hidden_window_keeps_its_set ... ok
+test ui::tests::stats_columns_fill_the_pane_and_hold_their_width ... ok
+test ui::tests::system_map_is_reference_only_and_draft_cannot_override_it ... ok
+test ui::tests::showing_a_trace_after_all_were_hidden_fits_it ... ok
+test ui::tests::t3_plot_lines_break_at_a_gap ... ok
+test ui::tests::t5_a_plot_of_one_hour_draws_fast ... ignored, speed test: run in a release build
+test ui::tests::sigma_on_a_trace_puts_it_in_the_stats_table ... ok
+test ui::tests::the_crosshair_marks_the_pointer_time_and_height ... ok
+test ui::tests::typed_plot_windows_read_in_hours_minutes_and_seconds ... ok
+test ui::tests::t1_plot_points_stay_when_the_view_moves ... ok
+test ui::tests::unreviewed_widgets_do_not_subscribe_or_write ... ok
+test ui::tests::widget_text_is_optional_and_scalable ... ok
+test ui::tests::widgets_keep_their_size_and_width_while_writing ... ok
+test ui::tests::write_fields_keep_focus_to_send_again ... ok
+test ui::tests::write_fields_outline_unsent_refused_and_mismatched_values ... ok
+test ui::tests::write_outcomes_wait_for_device_acknowledgement_and_preserve_refusal ... ok
+test ui::theme::tests::control_outlines_and_text_meet_contrast_guidelines ... ok
+test ui::values::tests::values_are_matched_by_name_and_changes_need_accepting ... ok
+test ui::values::tests::values_files_round_trip_and_belong_to_one_space ... ok
+test ui::values::tests::values_that_do_not_fit_a_new_type_are_not_restored ... ok
+test ui::values::tests::values_the_device_already_holds_start_unticked ... ok
+test ui::tests::the_details_panel_stays_open_while_its_fields_are_used ... ok
+test ui::tests::t2_plot_columns_keep_the_top_and_bottom_of_all_samples ... ok
+test ui::tests::widgets_fitted_to_their_content_never_scroll ... ok
+
+test result: ok. 199 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 16.10s
+
+     Running unittests src/main.rs (target/debug/build/dshub/031d5a10e4a4928c/out/dshub-031d5a10e4a4928c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (target/debug/build/dshub/f0584f4d07442490/out/conformance-f0584f4d07442490)
+
+running 1 test
+test emulator_conforms_to_protocol_vectors ... ignored, launches the Python emulator and binds TCP 2009 / UDP 2011
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/emulator.rs (target/debug/build/dshub/f45f5f41d0efceec/out/emulator-f45f5f41d0efceec)
+
+running 1 test
+test native_backend_tcp_udp_control_reads_writes_commands_and_subscriptions ... ignored, launches the Python emulator and binds TCP 2009 / UDP 2011
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/slow_link.rs (target/debug/build/dshub/44454f4dcf57c4c2/out/slow_link-44454f4dcf57c4c2)
+
+running 1 test
+test a_manual_read_is_answered_promptly_while_polling_outruns_the_device ... ignored, launches the Python emulator and binds TCP 2009 / UDP 2011
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stream.rs (target/debug/build/dshub/8e489e771a287129/out/stream-8e489e771a287129)
+
+running 17 tests
+test a_burst_of_packets_has_no_loss ... ok
+test a_device_that_starts_again_gives_a_new_time_line ... ok
+test a_lost_lease_starts_the_stream_again ... ok
+test a_port_with_no_device_gives_no_answer ... ok
+test a_frozen_source_is_not_a_lost_stream ... ok
+test a_new_scale_applies_only_to_the_data_after_it ... ok
+test a_device_that_is_off_ends_the_tries ... ok
+test a_stream_has_the_values_of_the_device ... ok
+test describe_gives_all_names_units_and_types ... ok
+test another_host_gets_full_and_can_wait ... ok
+test describe_tells_why_there_is_no_description ... ok
+test each_loss_is_counted_with_its_cause ... ok
+test sim_board_agrees ... ignored, needs sim_board: run docs/specs/scripts/get_stream_boards.sh
+test each_refusal_has_its_reason ... ok
+test a_reply_in_the_receive_buffer_is_not_late ... ok
+test the_lease_is_renewed ... ok
+test a_stop_of_the_receiver_is_not_a_lost_stream ... ok
+
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.91s
+
+   Doc-tests dshub
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

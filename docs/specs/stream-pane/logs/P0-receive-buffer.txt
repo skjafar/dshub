@@ -1,0 +1,48 @@
+  pause  4000.0 ms: held  3659 packets, lost 5092
+  pause  2000.0 ms: held  3657 packets, lost 727
+  pause  1000.0 ms: held  2204 packets, lost 0
+  pause  1500.0 ms: held  3302 packets, lost 0
+  pause  1750.0 ms: held  3657 packets, lost 183
+  pause  1625.0 ms: held  3566 packets, lost 0
+  pause  1687.5 ms: held  3664 packets, lost 48
+  pause  1656.2 ms: held  3646 packets, lost 0
+requested 4194304 bytes, real 8388608 bytes: no loss up to 1656 ms
+  pause  4000.0 ms: held   381 packets, lost 8363
+  pause  2000.0 ms: held   371 packets, lost 3994
+  pause  1000.0 ms: held   371 packets, lost 1813
+  pause   500.0 ms: held   371 packets, lost 724
+  pause   250.0 ms: held   374 packets, lost 177
+  pause   125.0 ms: held   273 packets, lost 0
+  pause   187.5 ms: held   371 packets, lost 41
+  pause   156.2 ms: held   344 packets, lost 0
+  pause   171.9 ms: held   370 packets, lost 8
+  pause   164.1 ms: held   361 packets, lost 0
+  pause   168.0 ms: held   371 packets, lost 0
+  pause   169.9 ms: held   372 packets, lost 2
+requested 425984 bytes, real 851968 bytes: no loss up to 168 ms
+  pause  4000.0 ms: held   183 packets, lost 8545
+  pause  2000.0 ms: held   184 packets, lost 4178
+  pause  1000.0 ms: held   184 packets, lost 1999
+  pause   500.0 ms: held   185 packets, lost 909
+  pause   250.0 ms: held   185 packets, lost 363
+  pause   125.0 ms: held   187 packets, lost 87
+  pause    62.5 ms: held   139 packets, lost 0
+  pause    93.8 ms: held   184 packets, lost 21
+  pause    78.1 ms: held   171 packets, lost 0
+  pause    85.9 ms: held   184 packets, lost 3
+  pause    82.0 ms: held   178 packets, lost 0
+  pause    84.0 ms: held   186 packets, lost 0
+requested 212992 bytes, real 425984 bytes: no loss up to 84 ms
+  pause  4000.0 ms: held    92 packets, lost 8635
+  pause  2000.0 ms: held    94 packets, lost 4271
+  pause  1000.0 ms: held    91 packets, lost 2092
+  pause   500.0 ms: held    91 packets, lost 1000
+  pause   250.0 ms: held    92 packets, lost 453
+  pause   125.0 ms: held    91 packets, lost 183
+  pause    62.5 ms: held    93 packets, lost 45
+  pause    31.2 ms: held    70 packets, lost 0
+  pause    46.9 ms: held    92 packets, lost 10
+  pause    39.1 ms: held    89 packets, lost 0
+  pause    43.0 ms: held    93 packets, lost 2
+  pause    41.0 ms: held    90 packets, lost 0
+requested 106496 bytes, real 212992 bytes: no loss up to 41 ms
