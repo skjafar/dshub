@@ -266,7 +266,7 @@ DSHub implements it in [src/backend/stream/](src/backend/stream/). `tests/stream
 
 ## Compatibility notes
 
-DSHub v0.3.10 and the bundled emulator follow this document. Remaining limits and firmware requirements:
+DSHub v0.4.0 and the bundled emulator follow this document. Remaining limits and firmware requirements:
 
 | Area | Library | DSHub | Effect |
 |------|---------|-------|--------|

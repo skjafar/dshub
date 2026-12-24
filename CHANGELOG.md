@@ -1,8 +1,9 @@
-## [Unreleased]
+## [0.4.0] - 2026-12-24 - Stream pane
 
 - New **Stream** pane for devices that send their samples over UDP (datastream stream protocol version 1). It receives, for example, the 16 channels of SCE-CC at 48 kHz, plots them live and shows each loss with its cause. The other panes keep their polling rate.
 - The pane makes one plot for each type and unit, with a common time axis, cursors, Pause and time windows from 10 ms to 10 minutes. Integer flags show as lanes. You can name their bits, and the Profile keeps the names.
 - **Record** writes the full stream to a raw file or a CSV file. DSHub can convert a raw file to CSV.
+- The Stream pane is tested with simulators on Linux. The test with a real device is not done yet.
 - **CAUTION: before you go back to DSHub 0.3.10 or older,** close the Stream pane in all layouts and Workspaces. If you do not, the older version cannot read the settings, and starts with default preferences and layouts. It keeps your old settings in a file with the name `dshub-native-v1-unreadable-….ron` in the application data folder. The Profiles stay, but an older version removes the names of the stream flags when it saves a Profile.
 
 ## [0.3.10] - 2026-12-22 - Live separate windows
