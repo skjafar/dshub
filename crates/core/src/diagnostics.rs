@@ -11,7 +11,7 @@ const MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Where logs and crash reports are written.
 pub fn log_dir() -> Option<PathBuf> {
-    eframe::storage_dir("DSHub").map(|dir| dir.join("logs"))
+    crate::storage_dir().map(|dir| dir.join("logs"))
 }
 
 /// Starts logging to stderr and the log file, and installs the crash-report

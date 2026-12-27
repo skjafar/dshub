@@ -104,9 +104,9 @@ cargo run --locked --example stream_device -- 2012
 ## Validation
 
 ```sh
-cargo fmt --check
-cargo test --locked
-cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 # Start the Python emulator; require free TCP 2009 / UDP 2011:
 cargo test --locked --test emulator -- --ignored
 cargo test --locked --test conformance -- --ignored
@@ -119,20 +119,23 @@ An opt-in native smoke fixture renders panes against the emulator with real devi
 | Path | Responsibility |
 |---|---|
 | `src/main.rs` | Native desktop entry point |
-| `src/lib.rs` | Library crate shared by the binary, tests and examples |
-| `src/ui/` | egui shell, panes, dashboard widgets, review, Profile store and session actor |
+| `src/lib.rs` | Library crate shared by the binary, tests and examples; it exports the core modules again |
+| `src/ui/` | egui shell, panes, dashboard widgets and review |
 | `src/ui/stream_pane.rs` | Stream pane |
 | `src/ui/values.rs` | Saving and restoring register and parameter values |
-| `src/model.rs` | Maps, Profiles, bindings, typed values and persistent domain models |
-| `src/profile_compat.rs` | Version-one Profile/dashboard file compatibility |
-| `src/map_files.rs` | Firmware header and command-map import/export |
-| `src/backend/` | Existing Rust commands, communicator, discovery, polling and protocol types adapted to run without Tauri |
-| `src/backend/stream/` | Sample stream: protocol, receiver, sample store and recording |
-| `src/runtime.rs` | Bounded in-process backend event bridge |
-| `src/cnc_dashboard.rs` | Bundled CNC operator dashboards |
-| `src/showcase_dashboard.rs` | Default Profile widget showcase |
-| `src/dashboard_kit.rs` | Grid layout helpers for bundled and generated dashboards |
-| `src/diagnostics.rs` | Rolling log file and crash reports |
+| `crates/core/` | Package `dshub-core`: all parts with no user interface |
+| `crates/core/src/session.rs` | Session actor, writes, subscriptions and Plot histories |
+| `crates/core/src/profile_store.rs`, `recording.rs` | Profile files and recordings of readings |
+| `crates/core/src/model.rs` | Maps, Profiles, bindings, typed values and persistent domain models |
+| `crates/core/src/profile_compat.rs` | Version-one Profile/dashboard file compatibility |
+| `crates/core/src/map_files.rs` | Firmware header and command-map import/export |
+| `crates/core/src/backend/` | Existing Rust commands, communicator, discovery, polling and protocol types adapted to run without Tauri |
+| `crates/core/src/backend/stream/` | Sample stream: protocol, receiver, sample store and recording |
+| `crates/core/src/runtime.rs` | Bounded in-process backend event bridge |
+| `crates/core/src/cnc_dashboard.rs` | Bundled CNC operator dashboards |
+| `crates/core/src/showcase_dashboard.rs` | Default Profile widget showcase |
+| `crates/core/src/dashboard_kit.rs` | Grid layout helpers for bundled and generated dashboards |
+| `crates/core/src/diagnostics.rs` | Rolling log file and crash reports |
 | `assets/` | Embedded maps, CNC metadata, fonts and application icon |
 | `emulator/` | Python CNC device emulator |
 | `tests/emulator.rs` | Real TCP/UDP integration test |

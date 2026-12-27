@@ -23,7 +23,7 @@ pub struct Loaded {
 impl ProfileStore {
     /// The store in the application data folder, if there is one.
     pub fn open() -> Option<Self> {
-        eframe::storage_dir("DSHub").map(|dir| Self::at(dir.join("profiles")))
+        crate::storage_dir().map(|dir| Self::at(dir.join("profiles")))
     }
     pub fn at(dir: PathBuf) -> Self {
         Self {

@@ -1,6 +1,6 @@
 # Native Rust application
 
-Use the root Cargo package on this branch. The production application is egui/eframe + Tokio, implemented in Rust. The former Tauri application was removed; its sources are kept at the `tauri-reference` tag.
+The repository is a Cargo workspace: the root package `dshub` is the desktop application, and `crates/core` (`dshub-core`) has all parts with no user interface. The core must not use egui, eframe or rfd. The production application is egui/eframe + Tokio, implemented in Rust. The former Tauri application was removed; its sources are kept at the `tauri-reference` tag.
 
 Read `CONTEXT.md` for architecture and `docs/egui-migration.md` for migration decisions and verification. Existing protocol details remain in `PROTOCOL.md`.
 
@@ -8,9 +8,9 @@ Read `CONTEXT.md` for architecture and `docs/egui-migration.md` for migration de
 
 ```sh
 cargo run --locked
-cargo fmt --check
-cargo test --locked
-cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo build --locked --release
 cargo test --locked --test emulator -- --ignored
 bash tests/native-smoke.sh
@@ -22,7 +22,7 @@ The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering 
 ## Engineering rules
 
 - Never block the egui drawing thread on network I/O. Submit actions to the session actor.
-- Keep protocol behavior in `src/backend/`; keep application models and view behavior separate.
+- Keep protocol behavior in `crates/core/src/backend/`; keep application models and view behavior separate.
 - This migration intentionally defers the user's standalone Rust backend review. Avoid unrelated protocol redesign while accepting the native interface.
 - Every read binding carries captured entry identity. Drifted bindings must stop polling and block writes until explicitly reviewed.
 - System registers are read-only in every data pane and widget.
@@ -62,7 +62,7 @@ Paths: a spec is in `docs/specs/<name>/<name>.md`. The tracker is `docs/specs/SP
 7. **Do not do release work:** no version numbers, tags, GitHub releases or changes to the `dshub-bin` AUR package. Only the orchestrator does release work.
 8. **The rig is shared.** The rig is the emulator ports (TCP 2009 and UDP 2011, used by the emulator test, the conformance test and `tests/native-smoke.sh`) and the physical devices on the network. Ask the orchestrator for the rig before you use it. Tell it when you stop. Never run smoke fixtures against physical devices.
 9. Ask the user directly for device actions (cable, power, network). Tell the orchestrator about the request too.
-10. Before you report a finished spec, run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets --all-features -- -D warnings`. With the rig, also run the checks in `docs/specs/REGRESSION.md` for the areas that you changed.
+10. Before you report a finished spec, run `cargo fmt --all --check`, `cargo test --locked --workspace` and `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`. With the rig, also run the checks in `docs/specs/REGRESSION.md` for the areas that you changed.
 11. Report to the orchestrator: at each finished target, at each decision for the user, when you are blocked, and when the spec is finished. **Blocked tests:** if a test cannot run because a feature is missing, record it in your spec as an open item and report it to the orchestrator. Do not drop the test.
 
 ### Rules for the orchestrator

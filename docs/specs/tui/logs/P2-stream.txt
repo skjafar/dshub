@@ -1,0 +1,19 @@
+window (s) | frames/s | layout ms: median / 95 % / highest | full frame ms | CPU | memory MB | width
+        10 |     24.7 |   3.57 /   5.05 /   7.31 |  11.14 /  13.53 /  16.11 | 30 % | 148 | 950.000
+10::500,300 |     24.7 |   4.57 /   5.52 /   7.90 |  12.18 /  14.02 /  19.12 | 31 % | 148 | 950.000
+ 10:hidden |      0.1 |   0.70 /   0.70 /   0.70 |   6.15 /   6.15 /   6.15 | 11 % | 137 | 950.000
+exit 0
+time s | memory MB | file MB
+     6 |        99 |      19
+    12 |       121 |      38
+    18 |       142 |      57
+    24 |       162 |      75
+    30 |       183 |      94
+    36 |       186 |     113
+    42 |       187 |     132
+    48 |       188 |     151
+    54 |       189 |     170
+    60 |       190 |     189
+CPU 41 %
+stream-20261227-061512.dsraw: 130784 packets, 2877248 frames (59.9 s), lost 0 packets, missing 0 frames, 66 bytes per frame
+exit 0

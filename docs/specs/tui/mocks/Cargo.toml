@@ -1,0 +1,13 @@
+# Draws the mocks of the TUI spec with Ratatui. It is not part of the DSHub package.
+# Run: cargo run --locked   (it writes mocks.html, and mocks.txt for tui.md)
+[workspace]
+
+[package]
+name = "tui_mocks"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+ratatui = "0.30"

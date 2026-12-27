@@ -1,0 +1,31 @@
+[package]
+name = "dshub-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Device communication, session, model and Profiles of DSHub, with no user interface"
+publish = false
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+log = { workspace = true }
+jiff = { workspace = true }
+# The size of the UDP receive buffer; Tokio cannot set it.
+socket2 = "0.6"
+# The free disk space, for a recording of the stream.
+fs4 = "1.1.1"
+env_logger = "0.11"
+if-addrs = "0.16"
+regex = "1"
+
+[target.'cfg(windows)'.dependencies]
+# The application data folder of the user.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
+
+[dev-dependencies]
+# Paused-clock tests for the rate limiter and poll tasks.
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,0 +1,4 @@
+    Checking dshub-core v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/crates/core)
+    Checking dshub v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b)
+    Finished `dev` profile [unoptimized] target(s) in 21.71s
+exit 0

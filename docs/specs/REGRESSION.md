@@ -7,12 +7,12 @@ Before a merge, run the checks for each area that a spec changes. A spec that ad
 These checks need no rig:
 
 ```sh
-cargo fmt --check
-cargo test --locked
-cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo fmt --all --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 ```
 
-## Device communication (`src/backend/`, `src/ui/session.rs`, `emulator/`)
+## Device communication (`crates/core/src/backend/`, `crates/core/src/session.rs`, `emulator/`)
 
 These checks need the rig (free TCP 2009 and UDP 2011):
 
@@ -21,9 +21,9 @@ cargo test --locked --test emulator -- --ignored
 cargo test --locked --test conformance -- --ignored
 ```
 
-## Sample stream (`src/backend/stream/`, `src/ui/stream_pane.rs`)
+## Sample stream (`crates/core/src/backend/stream/`, `src/ui/stream_pane.rs`)
 
-`cargo test --locked` covers the protocol, the losses, the store and the recording, with a test device on a free local port. For a change to the reception, the store, the drawing or the recording, also run these scripts. They need no rig and send nothing to the network. `docs/specs/scripts/README.md` gives the build command.
+`cargo test --locked --workspace` covers the protocol, the losses, the store and the recording, with a test device on a free local port. For a change to the reception, the store, the drawing or the recording, also run these scripts. They need no rig and send nothing to the network. `docs/specs/scripts/README.md` gives the build command.
 
 ```sh
 D="target/release/dshub target/release/examples/stream_device"
@@ -47,7 +47,7 @@ These smoke scenes need the rig. Run the scenes of each changed area with `bash 
 | Shell, windows and themes | `workspace native-window light` |
 | Dialogs | `profiles preferences guide` |
 
-For a change to the windows, the frames or the data intake (`src/ui/mod.rs`, `src/ui/session.rs`), also run the hidden-window tests. They need Hyprland and the rig. If a window of the desktop is on a special workspace, use `docs/specs/scripts/hidden_window_regression.sh` for t1 and t3. They move windows of the DSHub process that they start, so ask the user first. Build first: `cargo build --locked --release --features native-smoke --target-dir target/native-smoke-build`.
+For a change to the windows, the frames or the data intake (`src/ui/mod.rs`, `crates/core/src/session.rs`), also run the hidden-window tests. They need Hyprland and the rig. If a window of the desktop is on a special workspace, use `docs/specs/scripts/hidden_window_regression.sh` for t1 and t3. They move windows of the DSHub process that they start, so ask the user first. Build first: `cargo build --locked --release --features native-smoke --target-dir target/native-smoke-build`.
 
 ```sh
 python3 docs/specs/Done/daughter-window-redraw/redraw_test.py t1   # the shown daughter must draw at approximately 20 frames/s

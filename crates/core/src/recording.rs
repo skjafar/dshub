@@ -19,7 +19,7 @@ pub struct Recorder {
 
 /// Where recordings are written.
 pub fn dir() -> Option<PathBuf> {
-    eframe::storage_dir("DSHub").map(|dir| dir.join("recordings"))
+    crate::storage_dir().map(|dir| dir.join("recordings"))
 }
 
 impl Recorder {

@@ -758,23 +758,36 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 name = "dshub"
 version = "0.4.0"
 dependencies = [
+ "dshub-core",
  "eframe",
  "egui-phosphor",
  "egui_dock",
  "egui_extras",
  "egui_plot",
- "env_logger",
- "fs4",
- "if-addrs",
  "image",
  "jiff",
  "log",
- "regex",
  "rfd",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "dshub-core"
+version = "0.4.0"
+dependencies = [
+ "env_logger",
+ "fs4",
+ "if-addrs",
+ "jiff",
+ "log",
+ "regex",
  "serde",
  "serde_json",
  "socket2",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

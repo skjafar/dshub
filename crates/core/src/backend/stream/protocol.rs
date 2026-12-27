@@ -536,7 +536,7 @@ mod tests {
     use serde_json::Value;
 
     fn vectors() -> Vec<Value> {
-        serde_json::from_str(include_str!("../../../tests/stream-vectors.json")).unwrap()
+        serde_json::from_str(include_str!("../../../../../tests/stream-vectors.json")).unwrap()
     }
     fn bytes(hex: &Value) -> Vec<u8> {
         let hex = hex.as_str().unwrap();

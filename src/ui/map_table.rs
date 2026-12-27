@@ -261,10 +261,10 @@ pub fn show(
                     cell(ui, COLUMNS[3].1, |ui| {
                         let ty = egui::ComboBox::from_id_salt(("type", index))
                             .width(COLUMNS[3].1 - 8.)
-                            .selected_text(row.data_type)
+                            .selected_text(row.data_type.as_str())
                             .show_ui(ui, |ui| {
                                 for ty in DataType::DECLARABLE {
-                                    ui.selectable_value(&mut row.data_type, ty, ty);
+                                    ui.selectable_value(&mut row.data_type, ty, ty.as_str());
                                 }
                             })
                             .response;

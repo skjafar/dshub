@@ -1,0 +1,60 @@
+== cargo test --test emulator -- --ignored
+   Compiling tokio v1.54.2
+   Compiling dshub-core v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/crates/core)
+   Compiling dshub v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b)
+    Finished `test` profile [unoptimized] target(s) in 44.92s
+     Running tests/emulator.rs (target/debug/build/dshub/50d58d43f9537a91/out/emulator-50d58d43f9537a91)
+
+running 1 test
+test native_backend_tcp_udp_control_reads_writes_commands_and_subscriptions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.58s
+
+exit 0
+== cargo test --test conformance -- --ignored
+   Compiling dshub v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b)
+    Finished `test` profile [unoptimized] target(s) in 1.01s
+     Running tests/conformance.rs (target/debug/build/dshub/fd7329d8d54ab1bd/out/conformance-fd7329d8d54ab1bd)
+
+running 1 test
+test emulator_conforms_to_protocol_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+exit 0
+== cargo test --test slow_link -- --ignored
+   Compiling dshub v0.4.0 (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b)
+    Finished `test` profile [unoptimized] target(s) in 1.43s
+     Running tests/slow_link.rs (target/debug/build/dshub/68bfcddbd844fa39/out/slow_link-68bfcddbd844fa39)
+
+running 1 test
+test a_manual_read_is_answered_promptly_while_polling_outruns_the_device ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.11s
+
+exit 0
+== native-smoke.sh
+    Finished `dev` profile [unoptimized] target(s) in 0.46s
+    Finished `dev` profile [unoptimized] target(s) in 0.24s
+PASS registers
+PASS parameters
+PASS system
+PASS commands
+PASS inspector
+PASS log
+PASS plot
+PASS editor
+PASS dashboard
+PASS cnc
+PASS cnc-edit
+PASS review
+PASS native-window
+PASS workspace
+PASS profiles
+PASS preferences
+PASS guide
+PASS light
+PASS stream
+PASS stream-light
+Screenshots: /home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/target/shots-after
+exit 0

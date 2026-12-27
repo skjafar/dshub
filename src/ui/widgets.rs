@@ -1673,13 +1673,17 @@ fn config(ui: &mut egui::Ui, w: &mut Widget, profile: &Profile) {
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("direction")
                         .width(110.)
-                        .selected_text(format!("{} {}", d.direction.arrow(), d.direction))
+                        .selected_text(format!(
+                            "{} {}",
+                            super::icons::arrow(d.direction),
+                            d.direction
+                        ))
                         .show_ui(ui, |ui| {
                             for &direction in Direction::ALL {
                                 ui.selectable_value(
                                     &mut d.direction,
                                     direction,
-                                    format!("{} {direction}", direction.arrow()),
+                                    format!("{} {direction}", super::icons::arrow(direction)),
                                 );
                             }
                         });
@@ -1857,10 +1861,10 @@ fn thresholds_editor(ui: &mut egui::Ui, thresholds: &mut Vec<Threshold>, add_lab
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("op")
                     .width(48.)
-                    .selected_text(t.op)
+                    .selected_text(t.op.as_str())
                     .show_ui(ui, |ui| {
                         for &op in Comparator::ALL {
-                            ui.selectable_value(&mut t.op, op, op);
+                            ui.selectable_value(&mut t.op, op, op.as_str());
                         }
                     });
                 ui.add(typed(egui::DragValue::new(&mut t.value)));
@@ -2264,7 +2268,7 @@ fn render_widget(
         {
             for d in &w.directions {
                 let label = if d.label.is_empty() {
-                    d.direction.arrow()
+                    super::icons::arrow(d.direction)
                 } else {
                     &d.label
                 };

@@ -1,0 +1,3 @@
+# Four plots of 10 min with four traces each, 30 values at 5 Hz. Measured for 30 s after 610 s. Both programs run at the same time, with the runs of P0-tui-v2.txt.
+tui-plots: 5.021 % of one core (tui_p0 2.87, tokio-rt-worker 2.12, writer 0.03), RSS 4.1 MB, anonymous 2.8 MB, 1.20 KB/s, 5.0 frames/s | computer: load 0.49, 1329 MB available
+dshub-plots: 13.737 % of one core (dshub 11.17, tokio-rt-worker 1.95, dshub:gdrv0 0.61, blocking-1 0.01), RSS 79.5 MB, anonymous 24.5 MB | computer: load 0.49, 1329 MB available

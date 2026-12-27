@@ -6,6 +6,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
+| [DSHub in the terminal (`dshub-tui`)](tui/tui.md) | Active | 2026-12-26 | — | — |
 | [Stream pane](Done/stream-pane/stream-pane.md) | Closed | 2026-12-23 | 2026-12-24 | DSHub plots and records 16 channels at 48 kHz with no loss; the check on the SCE-CC board (T12) is open |
 | [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
 | [Daughter windows draw when the main window is hidden](Done/daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
@@ -17,7 +18,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 ## Active specs
 
-- None.
+- **DSHub in the terminal (Active):** a second application for the terminal, with the same backend and safety rules, few resources and easy use over SSH. P0 is done: the prototype needs 1.6 MB on disk, 4.1 MB of memory (DSHub 79.5 MB) and 4 % of one core (DSHub 8 %). P2 is done: `dshub-core` has all parts with no user interface, and DSHub works as before. P3, the frame of the TUI, is next.
 
 ## Done specs
 

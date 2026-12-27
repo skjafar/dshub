@@ -3800,3 +3800,9 @@ fn the_mouse_zooms_and_moves_the_stream_plots() {
     h.pane.stream.hidden.insert("ADC0".into());
     assert_eq!(meshes(&h.frame(vec![])), before - 1);
 }
+#[test]
+fn the_core_and_eframe_use_the_same_data_folder() {
+    // The core must not use eframe. A different folder would hide the
+    // Profiles, the recordings and the logs of the user.
+    assert_eq!(dshub_core::storage_dir(), eframe::storage_dir("DSHub"));
+}

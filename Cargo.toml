@@ -1,40 +1,48 @@
-[package]
-name = "dshub"
+[workspace]
+members = ["crates/core"]
+exclude = ["docs"]
+
+[workspace.package]
 version = "0.4.0"
 edition = "2021"
 rust-version = "1.95"
-description = "Native Rust device monitoring and control workstation"
 license = "MIT"
 repository = "https://github.com/skjafar/dshub"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "fs", "io-util"] }
+log = "0.4"
+jiff = "1.1"
+
+[package]
+name = "dshub"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native Rust device monitoring and control workstation"
+license.workspace = true
+repository.workspace = true
 default-run = "dshub"
 
 [features]
 native-smoke = []
 
 [dependencies]
+dshub-core = { path = "crates/core" }
 eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "persistence", "x11", "wayland", "accesskit"] }
 egui_dock = { version = "0.23", features = ["serde"] }
 egui_plot = "0.39"
 egui-phosphor = "0.15"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "fs", "io-util"] }
-# The size of the UDP receive buffer; Tokio cannot set it.
-socket2 = "0.6"
-# The free disk space, for a recording of the stream.
-fs4 = "1.1.1"
-log = "0.4"
-env_logger = "0.11"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+log = { workspace = true }
+jiff = { workspace = true }
 rfd = "0.18"
-if-addrs = "0.16"
-regex = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui_extras = { version = "0.38.0", default-features = false }
-jiff = "1.1"
-
-[dev-dependencies]
-# Paused-clock tests for the rate limiter and poll tasks.
-tokio = { version = "1", features = ["test-util"] }
 
 # Dependencies build without debug information. This makes debug builds
 # much smaller and faster to link. DSHub's own code keeps full debug

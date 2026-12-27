@@ -5,7 +5,7 @@ case "${1:-bin}" in
   dev) cargo run ;;
   bin) cargo build --release ;;
   run) ./target/release/dshub ;;
-  test) cargo test; cargo clippy --all-targets -- -D warnings ;;
+  test) cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings ;;
   pkg)
     cargo build --release
     stage="target/package/dshub"

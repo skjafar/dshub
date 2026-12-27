@@ -8,8 +8,6 @@ mod icons;
 mod map_table;
 mod palette;
 mod panes;
-mod profile_store;
-mod recording;
 mod review;
 mod session;
 #[cfg(feature = "native-smoke")]
@@ -22,6 +20,7 @@ mod values;
 mod widgets;
 mod write_field;
 use crate::model::*;
+use dshub_core::{profile_store, recording};
 use eframe::egui::{self, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex};
 use serde::{Deserialize, Serialize};

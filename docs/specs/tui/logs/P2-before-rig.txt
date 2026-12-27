@@ -1,0 +1,55 @@
+== cargo test --test emulator -- --ignored
+    Finished `test` profile [unoptimized] target(s) in 0.71s
+     Running tests/emulator.rs (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/target/debug/build/dshub/ba810ad1a4f7e7a2/out/emulator-ba810ad1a4f7e7a2)
+
+running 1 test
+test native_backend_tcp_udp_control_reads_writes_commands_and_subscriptions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+exit 0
+== cargo test --test conformance -- --ignored
+    Finished `test` profile [unoptimized] target(s) in 0.24s
+     Running tests/conformance.rs (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/target/debug/build/dshub/65034d693b130559/out/conformance-65034d693b130559)
+
+running 1 test
+test emulator_conforms_to_protocol_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+exit 0
+== cargo test --test slow_link -- --ignored
+    Finished `test` profile [unoptimized] target(s) in 0.36s
+     Running tests/slow_link.rs (/home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/target/debug/build/dshub/d2ad453a268b85f0/out/slow_link-d2ad453a268b85f0)
+
+running 1 test
+test a_manual_read_is_answered_promptly_while_polling_outruns_the_device ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s
+
+exit 0
+== native-smoke.sh
+    Finished `dev` profile [unoptimized] target(s) in 1.18s
+    Finished `dev` profile [unoptimized] target(s) in 0.63s
+PASS registers
+PASS parameters
+PASS system
+PASS commands
+PASS inspector
+PASS log
+PASS plot
+PASS editor
+PASS dashboard
+PASS cnc
+PASS cnc-edit
+PASS review
+PASS native-window
+PASS workspace
+PASS profiles
+PASS preferences
+PASS guide
+PASS light
+PASS stream
+PASS stream-light
+Screenshots: /home/sofian/UserWorkspace/dev/dshub/.claude/worktrees/dshub-tui-0aed5b/target/shots-before
+exit 0

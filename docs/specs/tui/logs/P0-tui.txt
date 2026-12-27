@@ -1,0 +1,17 @@
+# Prototype, static x86_64, 60 s for each run. idle, table and busy run at the same time, three rounds.
+tui-busy round 1: 5.122 % of one core, RSS 2.4 MB, anonymous 1.1 MB, 20.79 KB/s, 8.5 frames/s | computer: load 2.03, 1065 MB available
+tui-idle round 1: 0.234 % of one core, RSS 2.1 MB, anonymous 0.7 MB, 0.03 KB/s, 1.0 frames/s | computer: load 2.03, 1083 MB available
+tui-table round 1: 4.753 % of one core, RSS 2.5 MB, anonymous 1.1 MB, 14.54 KB/s, 8.6 frames/s | computer: load 2.03, 1109 MB available
+tui-table round 2: 5.145 % of one core, RSS 2.4 MB, anonymous 1.1 MB, 14.57 KB/s, 8.5 frames/s | computer: load 2.21, 1289 MB available
+tui-busy round 2: 5.130 % of one core, RSS 2.5 MB, anonymous 1.0 MB, 20.98 KB/s, 8.5 frames/s | computer: load 2.21, 1311 MB available
+tui-idle round 2: 0.278 % of one core, RSS 2.0 MB, anonymous 0.7 MB, 0.03 KB/s, 1.0 frames/s | computer: load 2.21, 1319 MB available
+tui-idle round 3: 0.222 % of one core, RSS 2.1 MB, anonymous 0.7 MB, 0.03 KB/s, 1.0 frames/s | computer: load 2.21, 1265 MB available
+tui-busy round 3: 4.880 % of one core, RSS 2.5 MB, anonymous 1.1 MB, 21.37 KB/s, 8.6 frames/s | computer: load 2.21, 1284 MB available
+tui-table round 3: 4.484 % of one core, RSS 2.4 MB, anonymous 1.1 MB, 14.58 KB/s, 8.6 frames/s | computer: load 2.21, 1292 MB available
+# SSH: round trip 200 ms, 128 kbit/s in each direction, 60 s. Two variants run at the same time.
+table 4 frames/s, reply check: 41 keys, reaction ms median 433, 95 % 790, highest 805, last key waits 446 | 7.6 KB/s, 2.6 frames/s | frame age ms first third 176, last third 503 | computer: load 1.14, 1227 MB available
+table 4 frames/s, no reply check: 33 keys, reaction ms median 370, 95 % 2713, highest 5155, last key waits 0 | 9.4 KB/s, 3.9 frames/s | frame age ms first third 175, last third 2495 | computer: load 1.14, 1235 MB available
+busy 4 frames/s, reply check: 40 keys, reaction ms median 501, 95 % 879, highest 1059, last key waits 750 | 8.5 KB/s, 2.3 frames/s | frame age ms first third 227, last third 547 | computer: load 1.26, 1249 MB available
+busy 4 frames/s, no reply check: 26 keys, reaction ms median 422, 95 % 4901, highest 7339, last key waits 1049 | 11.0 KB/s, 3.6 frames/s | frame age ms first third 225, last third 4429 | computer: load 1.26, 1259 MB available
+busy 10 frames/s, reply check: 39 keys, reaction ms median 553, 95 % 949, highest 992, last key waits 0 | 8.5 KB/s, 2.3 frames/s | frame age ms first third 226, last third 567 | computer: load 1.03, 1182 MB available
+busy 10 frames/s, no reply check: 16 keys, reaction ms median 816, 95 % 6948, highest 11555, last key waits 7957 | 12.5 KB/s, 6.5 frames/s | frame age ms first third 323, last third 10203 | computer: load 1.03, 1181 MB available

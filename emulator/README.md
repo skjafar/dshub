@@ -118,7 +118,7 @@ negative jog distance does not jog.
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_cnc_emulator.py'
-cargo test --locked
+cargo test --locked --workspace
 cargo test --locked --test emulator -- --ignored
 bash tests/native-smoke.sh
 ```

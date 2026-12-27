@@ -38,11 +38,6 @@ macro_rules! text_enum {
                 f.write_str(self.as_str())
             }
         }
-        impl From<$name> for eframe::egui::WidgetText {
-            fn from(value: $name) -> Self {
-                value.as_str().into()
-            }
-        }
     };
 }
 
@@ -162,18 +157,6 @@ impl Direction {
             Self::DownLeft => (0, 2),
             Self::Down => (1, 2),
             Self::DownRight => (2, 2),
-        }
-    }
-    pub fn arrow(self) -> &'static str {
-        match self {
-            Self::Up => egui_phosphor::regular::ARROW_UP,
-            Self::Down => egui_phosphor::regular::ARROW_DOWN,
-            Self::Left => egui_phosphor::regular::ARROW_LEFT,
-            Self::Right => egui_phosphor::regular::ARROW_RIGHT,
-            Self::UpLeft => egui_phosphor::regular::ARROW_UP_LEFT,
-            Self::UpRight => egui_phosphor::regular::ARROW_UP_RIGHT,
-            Self::DownLeft => egui_phosphor::regular::ARROW_DOWN_LEFT,
-            Self::DownRight => egui_phosphor::regular::ARROW_DOWN_RIGHT,
         }
     }
 }
@@ -987,8 +970,8 @@ impl Profile {
             is_default: false,
             registers_map: String::new(),
             parameters_map: String::new(),
-            system_registers_map: include_str!("../assets/maps/system_registers.map").into(),
-            board_types_map: include_str!("../assets/maps/boardtypes.map").into(),
+            system_registers_map: include_str!("../../../assets/maps/system_registers.map").into(),
+            board_types_map: include_str!("../../../assets/maps/boardtypes.map").into(),
             board_types: vec![],
             sys_commands: library_commands(),
             registers_metadata: BTreeMap::new(),
@@ -1035,16 +1018,16 @@ pub fn default_profiles() -> Vec<Profile> {
         (
             "default",
             "Default",
-            include_str!("../assets/maps/registers.map"),
-            include_str!("../assets/maps/parameters.map"),
-            include_str!("../assets/maps/system_registers.map"),
+            include_str!("../../../assets/maps/registers.map"),
+            include_str!("../../../assets/maps/parameters.map"),
+            include_str!("../../../assets/maps/system_registers.map"),
         ),
         (
             "cnc_motor_controller",
             "CNC Motor Controller",
-            include_str!("../assets/maps/cnc_registers.map"),
-            include_str!("../assets/maps/cnc_parameters.map"),
-            include_str!("../assets/maps/cnc_system_registers.map"),
+            include_str!("../../../assets/maps/cnc_registers.map"),
+            include_str!("../../../assets/maps/cnc_parameters.map"),
+            include_str!("../../../assets/maps/cnc_system_registers.map"),
         ),
     ]
     .into_iter()
@@ -1055,7 +1038,7 @@ pub fn default_profiles() -> Vec<Profile> {
         registers_map: r.into(),
         parameters_map: p.into(),
         system_registers_map: s.into(),
-        board_types_map: include_str!("../assets/maps/boardtypes.map").into(),
+        board_types_map: include_str!("../../../assets/maps/boardtypes.map").into(),
         board_types: vec![],
         sys_commands: commands.clone(),
         registers_metadata: BTreeMap::new(),
@@ -1069,7 +1052,7 @@ pub fn default_profiles() -> Vec<Profile> {
     })
     .collect();
     let data: serde_json::Value =
-        serde_json::from_str(include_str!("../assets/cnc-profile-data.json"))
+        serde_json::from_str(include_str!("../../../assets/cnc-profile-data.json"))
             .expect("bundled CNC definitions");
     let cnc = &mut profiles[1];
     cnc.sys_commands.extend(

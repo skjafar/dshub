@@ -1,0 +1,13 @@
+# DSHub release build, 60 s for each run, one after the other. Frames are passes of the main window.
+dshub-idle round 1: 2.034 % of one core, RSS 77.5 MB, anonymous 20.1 MB | computer: load 0.57, 1294 MB available
+  frames/s: 2.0
+dshub-table round 1: 8.712 % of one core, RSS 79.0 MB, anonymous 20.8 MB | computer: load 1.03, 1235 MB available
+  frames/s: 6.8
+dshub-idle round 2: 2.115 % of one core, RSS 78.4 MB, anonymous 20.1 MB | computer: load 0.60, 1233 MB available
+  frames/s: 2.0
+dshub-table round 2: 7.068 % of one core, RSS 79.3 MB, anonymous 20.8 MB | computer: load 0.61, 1234 MB available
+  frames/s: 5.0
+dshub-idle round 3: 1.778 % of one core, RSS 78.2 MB, anonymous 20.1 MB | computer: load 0.32, 1217 MB available
+  frames/s: 2.0
+dshub-table round 3: 8.010 % of one core, RSS 79.1 MB, anonymous 20.8 MB | computer: load 0.74, 1251 MB available
+  frames/s: 6.0
