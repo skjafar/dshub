@@ -54,11 +54,11 @@ Paths: a spec is in `docs/specs/<name>/<name>.md`. The tracker is `docs/specs/SP
 ### Rules for a spec session
 
 1. Work on one spec only, on your own branch `<area>/<task>` in your own worktree, from the latest master. **Plan first:** before you change a file, present a plan to the user and get the user's approval. Do this for each spec and for each later change of the plan.
-2. Change only the files that your brief permits.
+2. Change only the files that your brief permits, and only in your own worktree. Never change files in the main checkout.
 3. Confirm each finding with a test before the fix. Run the same test after the fix. Record both results in the spec.
 4. Keep the scripts and `logs/` in the spec folder. Update the spec tracker. Put changelog lines under "Unreleased" only.
 5. Ask the user before your commit, and commit only after the user approves. Make one commit for the finished spec, on your branch. Write the commit text in Simplified Technical English, with no tool names, vendor names or attribution lines.
-6. **Do not merge, do not rebase onto master, do not push.** The orchestrator does all merges and repairs all merge conflicts.
+6. **Do not commit on `master` or `main`, do not merge, do not push.** Commit only on your own branch. When the orchestrator tells you that master moved, rebase your branch onto master in your worktree. The orchestrator does all merges and repairs the merge conflicts that remain at the merge.
 7. **Do not do release work:** no version numbers, tags, GitHub releases or changes to the `dshub-bin` AUR package. Only the orchestrator does release work.
 8. **The rig is shared.** The rig is the emulator ports (TCP 2009 and UDP 2011, used by the emulator test, the conformance test and `tests/native-smoke.sh`) and the physical devices on the network. Ask the orchestrator for the rig before you use it. Tell it when you stop. Never run smoke fixtures against physical devices.
 9. Ask the user directly for device actions (cable, power, network). Tell the orchestrator about the request too.
