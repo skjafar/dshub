@@ -1,0 +1,24 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session  CNC M…
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+ CNC · Tuning  3 of 3  rows 1–18 of 46  ▼
+╭ X axis ──────────────────────────────────────────────────────────────────────╮
+│ Name                           Value Unit                                    │
+│ Max velocity                  10 000 counts/s     [ Write ]                  │
+│ Max acceleration                5000 counts/s²    [ Write ]                  │
+│ Kp                                 —              [ Write ]                  │
+│ Ki                                 —              [ Write ]                  │
+│ Kd                                 —              [ Write ]                  │
+│ Steps per mm                       — counts/mm    [ Write ]                  │
+│ Home position                      — counts       [ Write ]                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Y axis ──────────────────────────────────────────────────────────────────────╮
+│ Name                           Value Unit                                    │
+│ Max velocity                  10 000 counts/s     [ Write ]                  │
+│ Max acceleration                5000 counts/s²    [ Write ]                  │
+│ Kp                                 —              [ Write ]                  │
+│ Ki                                 —              [ Write ]                  │
+│ Kd                                 —              [ Write ]                  │
+│ Steps per mm                       — counts/mm    [ Write ]                  │
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record
+ P Profile  Tab View  Esc Clear  F1 Help  Q Quit

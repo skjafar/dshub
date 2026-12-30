@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session        CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+ CNC · Trends  2 of 3  rows 4–27 of 31  ▲▼
+│         │          ⡼⠁  ⠘⡆         ⢀⡏   ⢧       ││         │⠙⣆            ⢠⠏   ⠈⢧            ⢀⡞   │
+│         │⣇        ⢰⠃    ⠹⡄        ⡞    ⠈⣇      ││         │ ⠸⡄          ⢠⠏     ⠈⢧           ⡞    │
+│         │⠸⡄       ⡞      ⢧       ⣸⠁     ⠸⡄     ││         │  ⠹⡄        ⢀⡞       ⠈⡇         ⣸⠁    │
+│         │ ⢳      ⡼⠁      ⠘⡆     ⢀⡇       ⢳     ││         │   ⢳       ⢀⡞         ⠹⡄       ⣰⠃     │
+│         │ ⠈⣇    ⢰⠃        ⢹⡀    ⡼        ⠈⣇    ││         │   ⠈⢧      ⡼           ⠹⡄     ⣰⠃      │
+│         │  ⠸⡄  ⢀⡞          ⢧   ⡼⠁         ⠘⣆   ││         │    ⠈⢧    ⡼⠁            ⢳⡀   ⢠⠇       │
+│   -5000 │   ⠹⣄⣠⠞           ⠈⠳⣄⡴⠃           ⠸⣄⣀ ││   -5000 │     ⠈⠳⣄⣠⠞⠁              ⠙⢦⣀⡴⠋        │
+╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
+╭ Machine ───────────────────────────────────────╮╭ Z position ────────────────────────────────────╮
+│ Controller st… ✔ READY                         ││ Now                    800 counts              │
+│ X driver       ✔ Enabled                       ││    5000 │⣠⠴⠒⠋⠉⠉⠉⠓⠦⣄⡀                           │
+│ Y driver       ✔ Enabled                       ││         │⠁         ⠙⠲⣄                         │
+│ Z driver       ✔ Enabled                       ││         │            ⠈⠳⣄                       │
+│ Spindle        ✔ Enabled                       ││         │              ⠈⠳⣄                     │
+│ Spindle load            41 %                   ││         │                ⠈⠳⣄                   │
+│ 0 ████████████████░░░░░░░░░░░░░░░░░░░░░░░░ 100 ││         │                  ⠈⠳⣄               ⣀ │
+╰────────────────────────────────────────────────╯│         │                    ⠈⠳⢤⡀         ⣀⡴⠋⠁ │
+╭ Spindle speed ─────────────────────────────────╮│   -5000 │                       ⠉⠓⠦⣄⣀⣀⣀⡤⠴⠚⠁    │
+│ Now                   5998 RPM                 │╰────────────────────────────────────────────────╯
+│    5000 │⢀⣠⠴⠚⠉⠉⠉⠉⠓⠲⢤⣀                          │╭ Communication ─────────────────────────────────╮
+│         │⠉          ⠈⠓⢦⡀                       ││ Name                 Value Unit                │
+│         │              ⠙⠲⣄                     ││ Packets                  —                     │
+│         │                ⠈⠳⣄                   ││ Errors                   —                     │
+│         │                  ⠈⠳⣄                 ││ Control                  —                     │
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record  P Profile
+ Tab View  Esc Clear  F1 Help  Q Quit

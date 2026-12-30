@@ -5,8 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-const LOG_FILE: &str = "dshub.log";
-/// The log file is rotated to `dshub.log.1` at start-up past this size.
+/// A log file larger than this is renamed to `<name>.1` at start-up.
 const MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Where logs and crash reports are written.
@@ -18,22 +17,38 @@ pub fn log_dir() -> Option<PathBuf> {
 /// panic hook. `RUST_LOG` still selects levels; the default records DSHub's
 /// own messages at info and other crates at warn.
 pub fn init() {
-    let file = log_dir().and_then(|dir| open_log(&dir).ok());
+    start("dshub.log", true);
+}
+
+/// Like [`init`], but nothing goes to stderr, because a program in a terminal
+/// draws there. Without a data folder there is no log.
+pub fn init_file_only(file: &str) {
+    start(file, false);
+}
+
+fn start(name: &str, stderr: bool) {
+    let file = log_dir().and_then(|dir| open_log(&dir, name).ok());
     let mut builder = env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("warn,dshub=info"),
     );
-    if let Some(file) = file {
-        builder.target(env_logger::Target::Pipe(Box::new(Tee(Mutex::new(file)))));
+    let target: Option<Box<dyn Write + Send>> = match (file, stderr) {
+        (Some(file), true) => Some(Box::new(Tee(Mutex::new(file)))),
+        (Some(file), false) => Some(Box::new(file)),
+        (None, true) => None,
+        (None, false) => Some(Box::new(std::io::sink())),
+    };
+    if let Some(target) = target {
+        builder.target(env_logger::Target::Pipe(target));
     }
     let _ = builder.try_init();
     install_panic_hook();
 }
 
-fn open_log(dir: &Path) -> std::io::Result<std::fs::File> {
+fn open_log(dir: &Path, name: &str) -> std::io::Result<std::fs::File> {
     std::fs::create_dir_all(dir)?;
-    let path = dir.join(LOG_FILE);
+    let path = dir.join(name);
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG_BYTES) {
-        let _ = std::fs::rename(&path, dir.join(format!("{LOG_FILE}.1")));
+        let _ = std::fs::rename(&path, dir.join(format!("{name}.1")));
     }
     std::fs::OpenOptions::new()
         .create(true)

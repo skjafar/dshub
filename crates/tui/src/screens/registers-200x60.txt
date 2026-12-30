@@ -1,0 +1,60 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session                                                                                                            CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮╭ Inspector ─────────────────╮
+│ Addr Name                              Value Unit        Last write                                                                                                    ││SPINDLE_SPEED_SETPOINT      │
+│    0 CONTROLLER_STATE                      2 READY    R                                                                                                                ││Address  13                 │
+│    1 MOTOR_X_ENCODER                  12 480 counts   R                                                                                                                ││Type     uint32_t           │
+│    2 MOTOR_Y_ENCODER                   -3215 counts   R                                                                                                                ││Access   read, write        │
+│    3 MOTOR_Z_ENCODER                     800 counts   R                                                                                                                ││Value    6000 RPM           │
+│    4 SPINDLE_RPM                        5998 RPM      R                                                                                                                ││Raw      0x00001770         │
+│    5 SPINDLE_LOAD                         41 %        R                                                                                                                ││Limits   0 … 24 000 RPM     │
+│    6 MOTOR_X_ENABLED                       1 Enabled  R                                                                                                                ││Read at  hh:mm:ss           │
+│    7 MOTOR_Y_ENABLED                       1 Enabled  R                                                                                                                ││Write    ✔ Confirmed        │
+│    8 MOTOR_Z_ENABLED                       1 Enabled  R                                                                                                                ││                            │
+│    9 SPINDLE_ENABLED                       1 Enabled  R                                                                                                                ││Commanded spindle speed.    │
+│   10 MOTOR_X_SETPOINT                 12 500 counts   RW ✖ Refused                                                                                                     ││Takes effect immediately    │
+│   11 MOTOR_Y_SETPOINT                  -3200 counts   RW                                                                                                               ││when the spindle is enabled.│
+│   12 MOTOR_Z_SETPOINT                    800 counts   RW ? Unknown                                                                                                     ││Clamped to SPINDLE_MAX_RPM  │
+│   13 SPINDLE_SPEED_SETPOINT             6000 RPM      RW ✔ Confirmed                                                                                                   ││by firmware. The dashboard  │
+│   14 JOG_DISTANCE                        100 counts   RW … Sending                                                                                                     ││limit of 24000 RPM is the   │
+│                                                                                                                                                                        ││default SPINDLE_MAX_RPM.    │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+│                                                                                                                                                                        ││                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯╰────────────────────────────╯
+ ✔ SPINDLE_SPEED_SETPOINT = 6000 RPM: the device confirmed the write
+ ↑↓ Select  Enter Write  Space Read  G Plot  / Find  A Auto  +- Time  F Format  I Inspect  C Control  R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit

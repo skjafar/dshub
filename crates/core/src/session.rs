@@ -151,6 +151,9 @@ pub struct Session {
     control_after_connect: bool,
     pub writes: BTreeMap<(Space, u16), WriteOutcome>,
     pub commands: BTreeMap<u16, WriteOutcome>,
+    /// Refuses Control, writes and commands. A program sets it once, at its
+    /// start, for an operator who must only monitor.
+    pub read_only: bool,
 }
 impl Default for Session {
     fn default() -> Self {
@@ -249,6 +252,7 @@ impl Session {
             control_after_connect: false,
             writes: BTreeMap::new(),
             commands: BTreeMap::new(),
+            read_only: false,
         }
     }
     /// Resolves the user's address to an endpoint. An explicit `host:port` wins;
@@ -321,6 +325,14 @@ impl Session {
         }
     }
     pub fn send(&mut self, action: Action) {
+        let controls = matches!(
+            action,
+            Action::Control | Action::Write(..) | Action::Command(..)
+        );
+        if self.read_only && controls {
+            self.notice = "Read-only mode: Control, writes and commands are not possible".into();
+            return;
+        }
         if matches!(action, Action::Write(..) | Action::Command(..)) && !self.controlled() {
             self.notice =
                 "Take Control on this connection before writing or sending commands".into();
@@ -1090,5 +1102,52 @@ pub const MAX_HISTORY: usize = 2_000_000;
 pub fn trim_history(h: &mut VecDeque<[f64; 2]>, keep: usize, keep_from: f64) {
     while h.len() > MAX_HISTORY || (h.len() > keep && h.front().is_some_and(|p| p[0] < keep_from)) {
         h.pop_front();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A session that holds Control, with an action queue that the test reads.
+    fn controlled() -> (Session, mpsc::UnboundedReceiver<Action>) {
+        let mut session = Session::new();
+        let (tx, rx) = mpsc::unbounded_channel();
+        session.tx = tx;
+        session.connection = Some(DeviceConnection {
+            ip: "127.0.0.1".into(),
+            port: 2009,
+            interface_type: InterfaceType::Tcp,
+            connected: true,
+            reconnecting: false,
+            control_state: 1,
+            device_name: None,
+        });
+        (session, rx)
+    }
+
+    #[test]
+    fn a_read_only_session_sends_no_control_write_or_command() {
+        let actions = [
+            Action::Control,
+            Action::Write(Space::Register, 10, 1),
+            Action::Command(14, 0),
+        ];
+        let (mut session, mut rx) = controlled();
+        for action in actions.clone() {
+            session.send(action);
+        }
+        assert_eq!(std::iter::from_fn(|| rx.try_recv().ok()).count(), 3);
+        session.writes.clear();
+        session.commands.clear();
+        session.read_only = true;
+        for action in actions {
+            session.send(action);
+            assert!(!std::mem::take(&mut session.notice).is_empty());
+        }
+        assert!(session.writes.is_empty() && session.commands.is_empty());
+        assert!(rx.try_recv().is_err());
+        session.send(Action::Read(Space::Register, 10, "A".into()));
+        assert!(matches!(rx.try_recv(), Ok(Action::Read(..))));
     }
 }

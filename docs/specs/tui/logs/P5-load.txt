@@ -1,0 +1,9 @@
+# T6, release build of the final program, 120 x 40, 5 frames/s.
+# The four plots started with T7 and were measured after 610 s.
+No polling, run 1: 0.040 % of one core (tokio-rt-worker 0.03, dshub-tui 0.01, writer 0.00, keys 0.00), RSS 8.6 MB, anonymous 2.1 MB, 0.00 KB/s, 0.0 frames/s | computer: load 0.09, 4120 MB available
+No polling, run 2: 0.037 % of one core (tokio-rt-worker 0.03, dshub-tui 0.01, writer 0.00, keys 0.00), RSS 8.6 MB, anonymous 2.1 MB, 0.00 KB/s, 0.0 frames/s | computer: load 0.14, 4114 MB available
+No polling, run 3: 0.039 % of one core (tokio-rt-worker 0.03, dshub-tui 0.01, writer 0.00, keys 0.00), RSS 8.7 MB, anonymous 2.1 MB, 0.00 KB/s, 0.0 frames/s | computer: load 0.06, 4121 MB available
+The task: 30 values at 5 Hz, plot of 60 s, run 1: 3.118 % of one core (tokio-rt-worker 1.86, dshub-tui 1.19, writer 0.04, keys 0.02), RSS 9.5 MB, anonymous 2.9 MB, 19.57 KB/s, 5.0 frames/s | computer: load 0.09, 4122 MB available
+The task: 30 values at 5 Hz, plot of 60 s, run 2: 3.054 % of one core (tokio-rt-worker 1.83, dshub-tui 1.17, writer 0.03, keys 0.02), RSS 9.5 MB, anonymous 2.9 MB, 18.92 KB/s, 5.0 frames/s | computer: load 0.14, 4114 MB available
+The task: 30 values at 5 Hz, plot of 60 s, run 3: 3.118 % of one core (tokio-rt-worker 1.87, dshub-tui 1.19, writer 0.04, keys 0.02), RSS 9.5 MB, anonymous 2.9 MB, 19.11 KB/s, 5.0 frames/s | computer: load 0.06, 4121 MB available
+Four plots of 10 min, 30 values at 5 Hz, 8 traces on the screen: 3.109 % of one core (tokio-rt-worker 1.79, dshub-tui 1.26, writer 0.03, keys 0.02), RSS 10.9 MB, anonymous 4.4 MB, 2.25 KB/s, 5.0 frames/s | computer: load 0.11, 4121 MB available

@@ -1,0 +1,30 @@
+ DSHub ○ Not connected                                                         CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Devices on the network  2 found  Transport: TCP ─────────────────────────────────────────────────╮
+│  Name                 Address               Board          Firmware  Ports                       │
+│▸ CNC-01               10.0.0.21             CUSTOM 1       2.0       TCP 2009 UDP 2011           │
+│  SCE-CC               10.0.0.34             CUSTOM 2       4.1       TCP 2009 UDP 2011           │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile                     │
+│  CNC-01               10.0.0.21:2009        TCP            21 Dec    CNC Motor Controller        │
+│  –                    192.168.1.50:2011     UDP            21 Dec    CNC Motor Controller        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  X Disconnect  C Control  R Record
+ P Profile  Tab View  Esc Clear  F1 Help  Q Quit

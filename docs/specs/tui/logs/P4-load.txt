@@ -1,0 +1,1 @@
+Registers, 15 values at 2 Hz, Inspector: 0.905 % of one core (dshub-tui 0.44, tokio-rt-worker 0.43, writer 0.02, keys 0.01), RSS 8.2 MB, anonymous 1.9 MB, 0.21 KB/s, 2.7 frames/s | computer: load 1.85, 845 MB available

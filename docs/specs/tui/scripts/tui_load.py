@@ -7,7 +7,9 @@ Usage: tui_load.py tui|gui LABEL SECONDS WARMUP COMMAND...
 terminal: it reads all output and answers status requests. "gui" starts a
 program with a window: do not cover it. The emulator and the program run in a
 network namespace that has only the local interface, so no packet goes to the
-network. Variables of the environment go to the program.
+network. Variables of the environment go to the program. For dshub-tui, SPAN=60
+gives it the task of tui_task.py with this time in s, and KEYS has the keys to
+type after 3 s.
 
 The kernel gives the processor time in ns (schedstat). Anonymous memory is the
 part of RSS that is not a file. The last part of the line is the load of the
@@ -15,6 +17,7 @@ computer (1 minute) and its available memory.
 """
 import fcntl, os, pty, re, struct, subprocess, sys, tempfile, termios, threading, time
 from pathlib import Path
+from tui_task import settings
 
 if os.environ.get('ISOLATED') != '1':
     os.environ['ISOLATED'] = '1'
@@ -63,6 +66,8 @@ with tempfile.TemporaryDirectory(prefix='dshub-tui-') as state:
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(.8)
     motion = subprocess.Popen([sys.executable, Path(__file__).with_name('cnc_motion.py')])
+    if 'SPAN' in os.environ:
+        settings(state, float(os.environ['SPAN']))
     env = dict(os.environ, XDG_DATA_HOME=state, XDG_CONFIG_HOME=state)
     master = None
     if kind == 'tui':
@@ -76,6 +81,10 @@ with tempfile.TemporaryDirectory(prefix='dshub-tui-') as state:
     else:
         app = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
+        time.sleep(3)
+        for key in os.environ.get('KEYS', ''):
+            os.write(master, key.encode())
+            time.sleep(.2)
         time.sleep(warmup)
         start, cpu, sent = time.time(), used(app.pid), list(output)
         time.sleep(seconds)

@@ -1,6 +1,6 @@
 # Spec: DSHub in the terminal (`dshub-tui`)
 
-**Status:** active 2026-12-26. Decisions D1–D8 are made (2026-12-26). P0 and P2 are done. P3 is next. Base: master `9cc9d1f` (DSHub 0.4.0).
+**Status:** closed 2026-12-30, with open items (section 10.8). Decisions D1–D8 are made (2026-12-26). P0–P9 are done. Base: master `ff0194b`.
 
 How to use this spec: implement one target at a time. Tick a target only when its acceptance checks pass. Write the date next to it. Rule: present the plan to the user and get approval before any file change.
 
@@ -92,14 +92,14 @@ Other tools:
 | R12 | It works in a terminal of 80 × 24. In a smaller one, it shows a message and continues the session. |
 | R13 | It uses the 16 colours of the terminal, so it follows a dark or a light theme. It obeys `NO_COLOR`. A status never uses only colour. |
 | R14 | Plots use braille dots. A setting selects ASCII for a terminal or a font without them. |
-| R15 | `dshub-tui [ADDRESS] [--udp] [--profile NAME] [--fps N] [--read-only]` starts it. `--read-only` refuses Control, writes and commands. |
+| R15 | `dshub-tui [ADDRESS] [--udp] [--profile NAME] [--fps N] [--read-only]` starts it. `--read-only` refuses Control, writes and commands. `--ascii` uses only plain characters. |
 | R16 | It also starts with no address, and shows the Connect view. |
 
 ### 3.3 Resources (release build)
 
 | ID | Requirement |
 |---|---|
-| R17 | Program size at most 6 MB. Memory at most 20 MB with 30 registers at 5 Hz and four plots of 10 min. |
+| R17 | The program size has no limit; each build measures and shows it (decision of the user, 2026-12-29; before: at most 6 MB). Memory at most 20 MB with 30 registers at 5 Hz and four plots of 10 min. |
 | R18 | Processor time 0 % when connected with no polling (below 0.1 %). At most 5 % of one core with the task of section 1.2. |
 | R19 | At most 10 frames/s, and no frame if nothing changed. At most 30 KB/s of terminal output with the task of section 1.2. |
 | R20 | It needs no OpenGL, X11, Wayland or font files. The Linux program has no library dependencies (static, musl). |
@@ -151,15 +151,21 @@ signals --------+
 
 ### 5.3 Keys
 
+The letter of a key can be small or capital. The labels show capital letters. (Comment of the user, 2026-12-27. The mocks in section 6 show the old labels.)
+
 | Key | Function | Key | Function |
 |---|---|---|---|
 | `1`–`8` | Select a view | `/` | Find |
 | Arrows, PgUp, PgDn | Select a row | `Enter` | Write or use |
 | `Tab` | Next area | `Esc` | Cancel or go back |
 | `C` | Take Control (asks first) | `D` | Connect view |
-| `a` | Automatic read on or off | `R` | Recording on or off |
-| `p` | Add to the Plot | `f` | Display format |
-| `F1` or `?` | Help | `q`, `Ctrl+C` | Quit (asks if a recording runs) |
+| `A` | Automatic read on or off | `R` | Recording on or off |
+| `G` | Add to the Plot (P5) | `F` | Display format |
+| `Space` | Read the selected value one time | `P` | Select a Profile |
+| `N` | Next plot or next dashboard | Arrows in the Dashboard | Select a control |
+| `F1` or `?` | Help | `Q`, `Ctrl+C` | Quit (asks if a recording runs) |
+| `S` in the Stream | Start (a dialog opens first) or stop | `X` in the Stream | Show or hide channels |
+| `F` in the Stream | Record the stream to a file | `+` `-` `←` `→` `End` | Time window, move in time, newest data |
 
 ### 5.4 Not in this spec
 
@@ -441,13 +447,13 @@ The tests T3, T5, T6 and T7 need the rig (emulator). T2 and T4 need nothing. Do 
 - [x] **P0 – Confirm.** (2026-12-26: possible, with the changes in section 10.1.) Repeat section 1.2 with DSHub and the prototype under the same conditions. Build the prototype static (musl) for x86_64 and ARM64. Check T7 with the prototype. *Accept:* the results are in section 10, and R17–R20 are possible.
 - [x] **P1 – Decisions** D1–D8. (2026-12-26: option (a) for all. The mocks are the base for the views. The user gives comments on the real views after P4.)
 - [x] **P2 – `dshub-core`.** (2026-12-27: T1 passes, section 10.2.) Move the code, with no change of function. *Accept:* T1. This can be a commit and a merge of its own, because it changes many files.
-- [ ] **P3 – Frame of the TUI:** start and end, loop, keys, Connect, status line, Log. *Accept:* T5, and T2 for these views.
-- [ ] **P4 – Data and writes:** Registers, Parameters, System Registers, Inspector, Control, writes and Commands. *Accept:* T3, T4. Then show it to the user before P5.
-- [ ] **P5 – Plot and recording.** *Accept:* T2, T6, T7, T8.
-- [ ] **P6 – Dashboards as cards.** *Accept:* T2 and T3 with the CNC dashboards.
-- [ ] **P7 – Stream.** *Accept:* T8, T9.
-- [ ] **P8 – Delivery and checks:** GitHub workflow, T10, T11.
-- [ ] **P9 – Records:** README, `CONTEXT.md`, `CLAUDE.md` commands, `REGRESSION.md`, changelog, tracker.
+- [x] **P3 – Frame of the TUI:** (2026-12-27: section 10.3.) start and end, loop, keys, Connect, status line, Log. *Accept:* T5, and T2 for these views.
+- [x] **P4 – Data and writes:** (2026-12-27: section 10.3. The recording key came here from P5, because T5 needs a recording.) Registers, Parameters, System Registers, Inspector, Control, writes and Commands. *Accept:* T3, T4. Then show it to the user before P5.
+- [x] **P5 – Plot and recording.** (2026-12-28: section 10.4. In T7, 2 of 689 keys are above the limit. The stream part of T8 waits for P7.) *Accept:* T2, T6, T7, T8.
+- [x] **P6 – Dashboards as cards.** (2026-12-29: section 10.5.) *Accept:* T2 and T3 with the CNC dashboards.
+- [x] **P7 – Stream.** (2026-12-29: section 10.6. A stream from a real SCE-CC is an open item.) *Accept:* T8, T9.
+- [x] **P8 – Delivery and checks:** GitHub workflow, T10, T11. (2026-12-30: closed with open items, section 10.7. The tests on Windows, macOS and ARM64 hardware are blocked.)
+- [x] **P9 – Records:** (2026-12-30: section 10.8.) README, `CONTEXT.md`, `CLAUDE.md` commands, `REGRESSION.md`, changelog, tracker.
 
 The TUI is useful after P4. Each later target adds one function, so a release between two targets is possible.
 
@@ -504,7 +510,7 @@ At 10 frames/s with no reply check, a key needed up to 11.6 s, and the delay bec
 
 **Changes of the design for P3:**
 
-- **Paced output.** After each part of a picture, the TUI asks the terminal for a status reply (`ESC [ 5 n`). The replies give the speed of the connection. The TUI sends a large picture in parts that keep the connection busy for at most 60 ms. The changed cells of a key go first. If the terminal does not reply, the drawing continues.
+- **Paced output.** After each part of a picture, the TUI asks the terminal for a status reply (`ESC [ 5 n`). The replies give the speed of the connection. The TUI sends a large picture in parts that keep the connection busy for at most 60 ms (25 ms since P5). The changed cells of a key go first. If the terminal does not reply, the drawing continues.
 - **Own reader for the keys on Linux and macOS.** crossterm removes the status reply and does not report it. Windows uses the reader of crossterm and no pacing.
 - **5 frames/s for data** as the default. `--fps` permits 1 to 10. A key draws immediately.
 - **No frame if the picture does not change.** The heartbeat of the backend reads a system register each second.
@@ -549,6 +555,339 @@ The differences in the screenshots are the place of the pointer, the times, and 
 - **The assets stay in `assets/`,** and the core includes them from there. `PROTOCOL.md` links to them, and this spec does not change that file.
 - `build.yml`, `build.sh`, `README.md`, `CONTEXT.md`, `CLAUDE.md`, `REGRESSION.md` and `emulator/README.md` have the new paths and commands.
 
-**Open item:** the Windows and macOS parts of `storage.rs` are not compiled and not tested. The new test runs there only in the GitHub workflow, after a push.
+**Closed 2026-12-27:** the Windows and macOS parts of `storage.rs`. The GitHub workflow passes on Linux, Windows and macOS, with 241 tests on each ([run](https://github.com/skjafar/dshub/actions/runs/52071390388)).
 
 **Trap:** `cargo test` with `-j 3` used all memory of the computer two times, and the kernel stopped the desktop application. Use one job and a memory limit (`systemd-run --user --scope -p MemoryMax=2G`).
+
+### 10.3 P3 and P4 (2026-12-27)
+
+`crates/tui` is the package `dshub-tui`. It has the Connect, Registers, Parameters, System, Commands and Log views, the Inspector, Find, Control, writes, commands, the recording key and help. The views Dashboard, Plot and Stream do not show until their targets are done.
+
+**Results** (`logs/P3-core.txt`, `logs/P4-*.txt`):
+
+| Check | Result |
+|---|---|
+| T2, 9 screens at 3 sizes, and no panic at any size from 1 × 1 | pass, 27 approved files in `crates/tui/src/screens/` |
+| T3, real program with the emulator and with a test device that can refuse or stay silent | pass |
+| T4, unit tests and the real program | pass |
+| T5, `q`, Ctrl+C, SIGTERM, SIGINT, SIGHUP and a closed terminal, each during a recording | pass: complete file, end in 0.10 s to 1.07 s, and the emulator accepts the next client |
+| T5, panic on the main thread and on another thread | pass: exit code 101, complete file, normal terminal, 1 report |
+| Terminal that does not read (part of T8) | 62 reads in 2 s, and SIGTERM ends the program |
+| `cargo test`, passed / failed | 280 / 0: 241 as before, 2 new in the core, 37 in the TUI |
+| clippy, format, licences (`cargo deny`, Linux packages) | no warning |
+| DSHub: emulator, conformance and slow-link tests, and smoke scenes | 3 pass, 20 pass |
+
+| Requirement | Test | Result |
+|---|---|---|
+| R1 | `write_without_control`, `confirmed_write`, and the emulator record | pass |
+| R2 | `command_starts_with_cancel`, `no_single_key_writes_or_sends_a_command` | pass |
+| R3 | `confirmed_write`, `refused_write`, `no_reply` | pass |
+| R4 | `critical_command`, `a_device_with_no_name_needs_its_address` | pass |
+| R5 | `paste`, marked and not marked, in 6 views | pass |
+| R6 | `hostile_text_stays_text`, `no_control_character_goes_out` | pass |
+| R7 | `lost_connection` | pass |
+| R8 | `a_changed_map_blocks_the_write` (unit test only) | pass |
+| R9 | `end` | pass for the recording and the connection. The stream part waits for P7. |
+| R10 | `end`, panic test | pass. A closed terminal cannot be checked. |
+
+**Resources, release build, 1 run of 40 s:** 15 registers at 2 Hz with the Inspector need 0.9 % of one core, 8.2 MB of memory and 0.21 KB/s of terminal output at 2.7 frames/s. The program has 4.9 MB. T6 with the full task comes in P5.
+
+**Defects that the tests found, with the same test before and after:**
+
+| Defect | Before | After |
+|---|---|---|
+| SIGTERM with a terminal that does not read | no end in 5 s | the program ends |
+| Panic on another thread | the text names a report, but there is none | 1 report |
+| Second TCP client | "No reply from the device for 0 s" | "Possibly another client has it" |
+
+**Decisions in P3 and P4:**
+
+- The core has three additions that DSHub does not use: `ProfileStore::read` (changes no file), `init_file_only` (log to a file only) and `Session::read_only` (a lock before the backend).
+- `--profile` takes a name or a file. The TUI reads the file and does not copy it.
+- Only commands that the map marks as critical need the typed name. `E_STOP` in the CNC Profile has the dialog with Cancel as the first button.
+- A device that keeps Control for TCP gives it to the next TCP client. After a new connection, the TUI shows the Control that the device reports, as DSHub does.
+
+**Comments of the user after P4:** each letter key accepts small and capital letters. `r` and `R` had different functions, so `R` is the recording and `Space` reads the selected value. The Plot gets `G` in P5, because `P` selects a Profile. The two new tests fail before the change and pass after it.
+
+**Open items:** Windows and macOS (T10). The real SSH connection for T5 is in section 10.4.
+
+**Scripts:** `scripts/tui_check.py` (T3, T4, T5) and `scripts/tui_demo.sh` (shows the program with the emulator).
+
+### 10.4 P5 (2026-12-28)
+
+The TUI has the Plot view (key `5`): up to four plots with up to eight traces, zoom, move, pause, cursors, a typed range and a scale for each trace. The TUI settings file keeps the plots for each Profile. The recording shows its file and its number of samples. The core did not change.
+
+**Results** (`logs/P5-*.txt`):
+
+| Check | Result |
+|---|---|
+| T2, 12 screens at 3 sizes | pass, 36 approved files |
+| T6 | pass |
+| T7 | the table tasks pass. In the Plot view, 2 of 212 keys are above the limit. |
+| T5, the end of a real SSH connection during a recording, 3 tasks | pass: end after 0.12 s, complete file, and the emulator accepts the next client |
+| T8, a terminal that does not read for 60 s during a recording | pass: 1,860 samples from 31 reads/s, at most 506 ms between two samples (500 ms wanted) |
+| Full disk during a recording | pass: the recording stops with a message, and the program continues |
+| T3, T4, T5 again, test device and emulator | pass |
+| `cargo test`, passed / failed | 296 / 0 |
+| clippy, format | no warning |
+
+**T6, release build, 5 frames/s.** 2 min for each run. The DSHub values are from P0.
+
+| Item | DSHub | TUI | Limit |
+|---|---|---|---|
+| Processor, connected, no polling (3 runs) | 1.8–2.1 % | 0.04 % | 0.1 % |
+| Processor, the task (3 runs) | 7.1–8.7 % | 3.1 % | 5 % |
+| Processor, four plots of 10 min (1 run) | 13.7 % | 3.1 % | 5 % |
+| Memory (RSS), four plots of 10 min (1 run) | 79.5 MB | 10.9 MB | 20 MB |
+| Terminal output, the task | – | 19–20 KB/s | 30 KB/s |
+| Program size | – | 5.0 MB | 6 MB |
+
+**T7, one run of 5 min for each line, 5 frames/s, real SSH.** The round trip is 200 ms, and the limit is 128 kbit/s. Limit for the first reaction to a key: 300 ms. All tasks ran at the same time.
+
+| Task | Keys | Median | 95 % | Highest | Highest before |
+|---|---|---|---|---|---|
+| Connection only (`cat`) | 247 | 222 ms | 232 ms | 236 ms | – |
+| Table, 2 Hz | 238 | 261 ms | 275 ms | 293 ms | 306 ms |
+| Table, 10 Hz | 239 | 259 ms | 271 ms | 287 ms | 300 ms |
+| Plot | 212 | 248 ms | 262 ms | **355 ms** | 446 ms |
+
+The two slow keys in the Plot view needed 302 ms and 355 ms. A complete new dialog in the Plot view needs 392 ms (median) and at most 570 ms, because it has approximately 2 KB. After a pause, the plot is complete in 1.9 s (median) and at most 3.9 s. Before, it needed 23 s.
+
+**Defects that the tests found, with the same test before and after:**
+
+| Defect | Before | After |
+|---|---|---|
+| The terminal does not read, so the recording loses samples | 93 of approximately 1,700 samples | all 1,860 samples |
+| One part of a picture had a number of cells as its limit | up to 14,390 bytes | approximately 400 bytes at 16 KB/s |
+| The first speed estimate was too high | 262 KB/s for a link of 16 KB/s | below 20 KB/s |
+| One late reply made the estimate low for ever | 1 KB/s for a link of 16 KB/s | the speed recovers |
+
+The check of P4 for a terminal that does not read was too short to find the first defect. It did not compare the samples with the reads.
+
+**Decisions in P5:**
+
+- The program controls its speed with the queue on the connection. It sends 5 % faster while there is no queue, and slower when there is one. A test simulates nine cases from 4 KB/s to 100 KB/s.
+- A new picture of data starts only when the picture before it is complete. Thus a plot does not show parts of different times.
+- The samples of a plot are 200 ms apart. The program can change this.
+
+**Comment of the user after P5:** the last line did not show all keys, for example `G`. Now each view shows all its keys, in two lines if the terminal is not wide enough (R11). The new test presses each key in each view and looks for its name on the screen. Before the change, each view missed 4 to 9 keys. After it, no key is missing. In a run of 50 s over SSH after this change, 2 of 36 keys in the Plot view needed 345 ms and 381 ms. The load of the computer was 6 then. The table stayed below the limit (285 ms).
+
+**Open items:** the stream part of T8 and of R9 (P7), Windows and macOS (T10).
+
+**Scripts:** `scripts/tui_task.py` (30 values in four plots) and `scripts/tui_screen.py` (reads the screen for the tests).
+
+### 10.5 P6 (2026-12-29)
+
+The TUI has the Dashboard view (key `6`). Each container of the DSHub dashboard is a card. The cards have one column below 100 characters, two from 100 and three from 160. All widget kinds show, and a gauge shows as a bar. The arrow keys select a control and `Enter` uses it. `N` shows the next dashboard. The core and DSHub did not change.
+
+CAUTION: `EMERGENCY STOP` in the TUI is not a safety device. It needs the network, the computer and the terminal.
+
+**Rules for the controls:**
+
+- No control is selected when the view opens. `Enter` does nothing until the user selects a control. A control that is not on the screen loses the selection.
+- A button that has no question in DSHub sends with one `Enter`: `EMERGENCY STOP`, Disable, Stop and the jog pad.
+- A button does not send again before the reply to its last command. For the jog pad, this rule applies to all directions together.
+- A value or an option always opens a dialog. The option list starts at the present option, and `Enter` on it sends nothing.
+- A critical command always needs the typed name of the device, also if the dashboard does not ask.
+- In a Profile from a file, each button asks first.
+- A widget that does not agree with the map shows "Needs review". It does not read and does not write. The user corrects it in DSHub.
+
+**Results** (`logs/P6-*.txt`):
+
+| Check | Result |
+|---|---|
+| T2, 17 screens at 3 sizes | pass, 51 approved files |
+| T3 with the dashboards, test device and emulator, with the packets | pass |
+| T3, T4, T5, T8 again | pass |
+| T6 | pass |
+| T7 | the table passes. In the Dashboard and Plot views, 3 of 363 keys are above the limit, by at most 16 ms. |
+| `cargo test`, passed / failed | 310 / 0 |
+| clippy, format | no warning |
+
+The arrow keys reach each control of all dashboards at three sizes. 40 `Enter` keys at one time on `EMERGENCY STOP` send one packet.
+
+**T6, one run of 60 s for each line:**
+
+| Item | Processor | Memory (RSS) | Terminal output |
+|---|---|---|---|
+| CNC Operator dashboard | 1.9 % | 8.8 MB | 5.2 KB/s |
+| CNC Trends dashboard | 2.1 % | 8.9 MB | 6.5 KB/s |
+| The task of P5 (plot of 60 s) | 3.8 % (P5: 3.1 %) | 9.2 MB | 14.8 KB/s |
+| Limit | 5 % | 20 MB | 30 KB/s |
+
+The program has 5.1 MB (limit 6 MB). The task of P5 needs more than before, because a picture now goes out in more parts on a fast terminal.
+
+**T7, one run of 5 min for each line,** with the conditions of P5. `N` changes the full dashboard, so it is the largest reaction.
+
+| Task | Keys | Median | 95 % | Highest | Above 300 ms | Before the corrections |
+|---|---|---|---|---|---|---|
+| Connection only (`cat`) | 249 | 222 ms | 234 ms | 237 ms | 0 | – |
+| Dashboard, `N` | 164 | 254 ms | 273 ms | 316 ms | 1 | 21 of 175, highest 517 ms |
+| Plot | 199 | 262 ms | 281 ms | 311 ms | 2 | 8 of 214, highest 486 ms (busy computer) |
+| Table | 237 | 261 ms | 275 ms | 282 ms | 0 | – |
+
+A complete new dashboard needs 0.8 s (median) and at most 2.1 s.
+
+**Defects of the paced output.** The first run of T7 was above the limit. The first correction (pauses in a large reaction) made the result worse: 21 of 164 keys in the Dashboard view. A new simulation uses the real output code with keys and data, and it showed the causes:
+
+| Defect | Correction |
+|---|---|
+| The first request went out with a large picture. The delay seemed to be 344 ms, not 200 ms, so a queue was permitted. | The first request goes alone. The first picture waits for the reply, at most 0.6 s. |
+| A new key waited behind the rest of the last key. | The new key goes first. |
+| The speed increased until a queue came, again and again. | The replies during a queue show the speed of the link. The program stays below it and tries a higher speed after 120 s. |
+
+In the simulation, 145 of 322 keys were above 300 ms before, and 0 of 1,075 after. Each of nine simulated links uses at least 85 % of its speed.
+
+**The tests can fail.** Each of these rules was removed for a moment, and its test failed: the wait for a reply, no selection of a hidden control, and the typed name for a critical command. The first version of the tests did not find the last one, because all critical buttons in the CNC Profile ask in any case. A new test with a button that does not ask finds it.
+
+**Defects that the tests found:** there was no space between the result of a button and the next button, and a long time in the option list was cut. Both are correct now.
+
+**Open items:** the same as in P5.
+
+### 10.6 P7 (2026-12-29)
+
+The TUI has the Stream view (key `7`). The device sends the samples to the computer that runs `dshub-tui`. Only the picture goes over SSH.
+
+- `S` opens the start dialog: address, source, samples (pick or mean), N, lease, memory and channels. The dialog reads the channels of the device, and `Enter` starts the stream. `S` also stops a stream.
+- Each type and unit has one plot, as in DSHub. Each column shows the lowest and the highest sample.
+- The flags show as lanes, with their names from the Profile.
+- A loss is a break in the curve, with a mark. The last line of the frame shows its cause and its length.
+- `F` records to a raw file or a CSV file. The view shows the size, the free disk space and the packets that are not in the file.
+
+**Changes in the core and in DSHub (decision 1a).** The rules for a stream view moved from `src/ui/stream_pane.rs` to `crates/core/src/stream_view.rs`: settings, groups, lanes, ranges and texts. The rules did not change, and their tests moved with them. The TUI and DSHub now show the same texts.
+
+**Rules for safety (R9):**
+
+- Only `Enter` in the start dialog starts a stream, and only after the device gave its channels. A new address needs the channels of the new device.
+- If a different computer has the stream, the TUI sends one request, shows a message and does not try again.
+- A start needs no Control, also with `--read-only`. It changes no value in the device.
+- At each end of the program, the device gets UNSUBSCRIBE first. Then the program completes the file.
+
+**Not in the TUI (decision 4a):** the editor for the flag names, the move of a channel to a different plot, and the conversion of a raw file to CSV.
+
+**Results** (`logs/P7-*.txt`):
+
+| Check | Result |
+|---|---|
+| T2, 23 screens at 3 sizes | pass, 69 approved files. The older screens changed only in the line of the tabs and in the help |
+| T5, six ways to end during a stream, with a raw and a CSV recording | pass: UNSUBSCRIBE after ≤ 0.14 s, end after ≤ 0.26 s, no missing frame in the 12 files |
+| T7, 200 ms, 128 kbit/s, 5 min, full stream and raw recording | 175 of 178 keys ≤ 300 ms, median 256 ms, longest 337 ms |
+| T8, the terminal does not read for 60 s | pass: 2,929,850 frames, 0 lost, a renewal of the lease each 0.5 s |
+| T9, 16 channels at 48 kHz, 10 min, raw recording | pass in 2 of 2 runs: 1,309,286 and 1,309,223 packets, 0 lost, 16 % and 8 % of one core (limit 60 %) |
+| T9 for 13 min and for 20 min | 13 min: 1,701,983 packets, 0 lost. **20 min: 368 of 2,618,237 packets lost** (see below) |
+| T9, 1 min, CSV recording | pass: 47 % of one core, 486 MB |
+| The second program on a busy device | one request, a message, and no loss in the first program |
+| T3, T4, T5, T8 of P3 to P6 again | pass |
+| `cargo test`, passed / failed | 317 / 0 |
+| clippy, format | no warning |
+
+**Memory during a stream.** The memory increases while the history of 10 min fills. Then it is level: 98.6 MB after 12 min and also after 20 min. The store alone has 62.3 MB after 12 min and 62.4 MB after 40 min.
+
+**A loss in the run of 20 min.** The program lost 368 packets (0.17 s of data). During this run, the computer had no free memory, and the kernel ended a different program. The program did not record the time of the loss, so this cause is probable but not proven. The script now shows the losses and the free memory for each interval, and the next run of 10 min lost nothing. A run of 25 min is not valid, because the computer went into suspend.
+
+**DSHub after the move:**
+
+| Check | Result | Limit |
+|---|---|---|
+| Stream pane, window of 10 s | 24.5 frames/s, 95 % of the frames ≤ 18.0 ms (another program used the computer) | 25 frames/s, 20 ms |
+| Stream pane behind another tab | 0.1 frames/s | 0.1 frames/s |
+| Stream with a recording, 60 s | 130,605 packets, 0 lost, no missing frame | 0 lost |
+| Smoke scenes `stream` and `stream-light` | pass | – |
+
+**Notes for the tests:**
+
+- Two of the three slow keys in T7 come when the output tries a higher speed, each 120 s (section 10.5).
+- The simulated slow link of T7 changes the sequence of some UDP packets on the local interface. A small receiver without DSHub code shows the same (0 lost, 2 to 6 of 26,000 late). The backend does not use a late packet. So T7 counts the packets that the kernel dropped (0), and T9 checks each frame without this link.
+
+**Defect that a test found:** a narrow column of samples could reach into the next dot, and also into a loss. Only a column that is wider than a dot now fills more than one dot.
+
+**Open items:** a stream from a real SCE-CC (the user must connect it), and the items of P5.
+
+### 10.7 P8 (2026-12-30)
+
+**Delivery.** The workflow has a new job `tui` for four systems: Linux x86_64, Linux ARM64, Windows and macOS. Each run builds the program, shows its size, uses it in a terminal and makes the archive with a checksum. On Linux, the job also runs the tests with the static C library and makes sure that the program needs no library. A release needs both jobs. The DSHub files do not change. `build.sh tui` builds the static program on a Linux computer. There is no `.deb` package for `dshub-tui` (decision of the user).
+
+**Size** (no limit, only measured):
+
+| Program | Bytes |
+|---|---|
+| Linux x86_64, static | 5,793,008 |
+| Linux ARM64, static | 4,938,528 |
+| Linux x86_64, not static | 5,610,392 |
+| Windows, macOS | not known; the first workflow run shows them |
+
+**New check for all systems:** `crates/tui/tests/terminal.py` is the terminal and the device. It uses a pseudo-terminal on Linux and macOS, and a pseudo console on Windows. It tests the keys, a write, and each way to end the program during a recording.
+
+**Results** (`logs/P8-*.txt`):
+
+| Check | Result |
+|---|---|
+| Static program: T3, T5, T8 and the stream checks | pass |
+| T11: static program in an empty root folder (no library, no `/proc`, no `/dev`, no graphics) | pass with the test device and the emulator. One check needs a file that is not in this folder |
+| T11: ARM64 program in QEMU | pass |
+| T10: `tmux` | pass: frames, keys, a new size and the end |
+| T10: Alacritty | pass: lines, signs, dots and colours, in two pictures |
+| T10: settings of a Linux console | pass after a correction (below) |
+| T6, static and normal program at the same time | 1.4 % and 1.2 % of one core, 6.7 MB and 9.6 MB |
+| Stream with a recording, static program, 60 s | 130,987 packets, 0 lost, 11 % of one core |
+| `cargo test`, passed / failed | 318 / 0; with the static C library 171 / 0 |
+| Emulator and conformance tests of DSHub | pass |
+| Compile check and clippy for Windows and macOS, on Linux | no error, no warning after a correction (below) |
+| clippy, format | no warning |
+
+**Test on GitHub: blocked.** The user decided not to push the branch before the merge (2026-12-30). So the workflow did not run, and the program never ran on Windows, macOS or ARM64 hardware. The compile check on Linux uses the official compiler with the libraries of Windows and macOS. It found 13 warnings about code that Windows does not use. The workflow makes each warning an error, so its Windows job would fail. This is correct now.
+
+CAUTION: The first push of master runs the new job for the first time. A release waits until all systems pass, also a release of DSHub.
+
+**Defect: a Linux console could not show the status signs.** Its font has at most 512 characters. None of five usual fonts has `✔`, `✖` or `◇`, and the console shows the same sign for each. So a confirmed and a refused command looked almost the same. `--ascii` changed only the plots. Now it changes all signs, and it is automatic in a Linux console: `+` confirmed, `x` refused, `?` not known, `.` sending. The new test looks at all screens. It failed before the correction and passes after it.
+
+**Possible defects on Windows and macOS.** They come from a review of the code. A test on these systems must show them before a correction:
+
+- **Windows:** the program does not react when the window closes, so a recording can be incomplete.
+- **macOS:** `poll()` has known problems with terminals, so `Esc` can wait for the next key.
+
+**Open items:**
+
+| Item | What it needs |
+|---|---|
+| Blocked: `terminal.py` on Windows and macOS, with the two possible defects | a workflow run, after a push that the user approves |
+| Blocked: the static program on ARM64 hardware (T11) | a workflow run, or an ARM64 computer of the user |
+| Windows Terminal, macOS Terminal and a real Linux console (T10) | the user looks at them |
+| A stream from a real SCE-CC | the user connects it |
+| Signatures for Windows and macOS | certificates |
+
+### 10.8 P9 (2026-12-30)
+
+The records are in `README.md` ("DSHub in a terminal"), `CONTEXT.md`, `CLAUDE.md`, `docs/specs/REGRESSION.md`, the changelog ("Unreleased") and the tracker. The scripts of this spec now find the repository themselves, so they also work when this folder moves to `Done/`. Then the paths in `REGRESSION.md` and the link in the tracker must change.
+
+Each command of the new texts ran one time on Linux (`logs/P9-commands.txt`), and all checks pass. The final program needs 4.2 % of one core and 9.8 MB for the task with the plot (limits 5 % and 20 MB).
+
+T7 with the plot: 281 ms for 95 % of the keys in 5 min, highest 343 ms (2 of 209 keys above 300 ms). A run of 1 min gave 316 ms, because the output measures the link in the first 20 s. So the regression list asks for 5 min.
+
+**Open items of the spec:**
+
+| Item | What it needs |
+|---|---|
+| Blocked: Windows and macOS, with two possible defects (section 10.7) | a workflow run after a push |
+| Blocked: ARM64 hardware (T11) | a workflow run, or an ARM64 computer of the user |
+| Windows Terminal, macOS Terminal and a real Linux console (T10) | the user looks at them |
+| A stream from a real SCE-CC | the user connects it |
+| Signatures for Windows and macOS | certificates |
+| A loss of 368 packets in one run of 20 min, with a probable but not proven cause (section 10.6) | a look at the losses in the next long runs |
+
+### 10.9 Corrections after the review (2026-12-30)
+
+The review of the commit found the first defect and named the second one as a risk. A new test showed each of them before the correction (`logs/P9-review.txt`).
+
+| Defect | Test before | Test after |
+|---|---|---|
+| **Option list of a dashboard.** The user sent a new option, opened the list again and selected the old one before a new reading. The program sent nothing and said "The device has this value now". The device could keep the option that the user did not want. | fails | passes for the states Sending, Confirmed, Unknown and Refused |
+| **Unmarked paste in two reads,** for example in a Linux console. In an open Write dialog, a pasted `7500` with a line end wrote the value. | `paste` fails: one write to address 13 | passes with the test device and the emulator |
+
+**Rules now:**
+
+- One rule decides if a reading shows the result of the last write. It applies to all option lists, not only to lists for some bits. The reading must be newer than the confirmation or, after a refused write, newer than the write. After a write with no reply, it must be newer than the write by 5 s, because the write could arrive late.
+- Without such a reading, the list opens with no selected option, and `Enter` sends nothing. The dialog says "Wait until the device shows the last write".
+- An `Enter` less than 20 ms after text is a part of a paste and does nothing. A person needs more time for the next key.
+
+`cargo test` has 320 passed and 0 failed. The correction of the paste also changes one line for Windows, which was not compiled again.

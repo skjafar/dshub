@@ -1,0 +1,24 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only       Default
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+ Widget showcase  1 of 2  rows 1–18 of 88  ▼
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Widget showcase                                                              │
+│ Every widget kind, bound to the datastream library's system registers so it  │
+│ shows live values on any device. Writes go to PLACEHOLDER and ask first.     │
+│ Turn on Edit dashboard to see how each one is configured.                    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Value Readout ───────────────────────────────────────────────────────────────╮
+│ One value, large and borderless; it can also scale by a factor.              │
+│ Packets received                4660                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Gauge ───────────────────────────────────────────────────────────────────────╮
+│ A value on an arc, coloured by its limits.                                   │
+│ Protocol errors         ✖       4660              Many errors                │
+│ 0 ██████████████████████████████████████████████████████████████████████ 100 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Progress Bar ────────────────────────────────────────────────────────────────╮
+│ A value between a minimum and a maximum.                                     │
+│ Uptime, first hour              4660 s                                       │
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record
+ P Profile  Tab View  Esc Clear  F1 Help  Q Quit

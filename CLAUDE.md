@@ -1,6 +1,6 @@
 # Native Rust application
 
-The repository is a Cargo workspace: the root package `dshub` is the desktop application, and `crates/core` (`dshub-core`) has all parts with no user interface. The core must not use egui, eframe or rfd. The production application is egui/eframe + Tokio, implemented in Rust. The former Tauri application was removed; its sources are kept at the `tauri-reference` tag.
+The repository is a Cargo workspace: the root package `dshub` is the desktop application, and `crates/core` (`dshub-core`) has all parts with no user interface. The core must not use egui, eframe or rfd. `crates/tui` (`dshub-tui`) is DSHub in a terminal and uses only the core. The production application is egui/eframe + Tokio, implemented in Rust. The former Tauri application was removed; its sources are kept at the `tauri-reference` tag.
 
 Read `CONTEXT.md` for architecture and `docs/egui-migration.md` for migration decisions and verification. Existing protocol details remain in `PROTOCOL.md`.
 
@@ -15,6 +15,8 @@ cargo build --locked --release
 cargo test --locked --test emulator -- --ignored
 bash tests/native-smoke.sh
 bash tests/native-smoke.sh registers editor   # only the named scenes
+cargo run --locked -p dshub-tui -- 127.0.0.1  # DSHub in a terminal
+bash build.sh tui                             # static Linux program (needs the musl target)
 ```
 
 The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering harness is Linux-only and isolates application settings. Do not run smoke fixtures against physical devices.
@@ -27,6 +29,9 @@ The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering 
 - Every read binding carries captured entry identity. Drifted bindings must stop polling and block writes until explicitly reviewed.
 - System registers are read-only in every data pane and widget.
 - Writes and commands require Control on the current transport. Queuing is not acknowledgement. Preserve refusal and unknown-outcome states.
+- Each new function needs a decision: DSHub, `dshub-tui`, or both. Put rules that both use in the core.
+- In `dshub-tui`, no key writes to a device without a dialog or a selected button, and then Enter. It never changes a Profile.
+- `UPDATE_SCREENS=1 cargo test -p dshub-tui` writes the approved screens again. Look at each changed screen before you keep it.
 - Every native viewport shares one live session. Closing a daughter returns its panes to the main workspace. Native window geometry is persisted with layouts.
 - Profile map drafts must preserve dashboards modified after the draft opened. Keep live readings and pending operations out of persistence.
 - Use the existing version-one portable Profile format for import/export and preserve compatibility with all sixteen dashboard widget kinds.

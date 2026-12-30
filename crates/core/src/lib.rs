@@ -10,6 +10,7 @@ pub mod recording;
 pub mod runtime;
 pub mod session;
 mod storage;
+pub mod stream_view;
 
 mod cnc_dashboard;
 pub mod dashboard_kit;

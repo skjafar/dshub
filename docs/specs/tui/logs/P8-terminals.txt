@@ -1,0 +1,36 @@
+# T10 on this computer
+   console: only plain characters; colours 2 3 6
+PASS console
+   tmux: frame, dashboard, F1, Esc, new size and end
+PASS tmux
+# Characters with no picture in the console fonts, before the correction (all screens)
+default8x16.psfu.gz: 280 characters; missing: ▆ ▁ ╭ ╮ ╰ ╯ … — ● ✔ ◇ ◆ ✖ ⟳ ━ › − – ‹ ‖ × ▏ ▸ ↻
+lat9w-16.psfu.gz: 289 characters; missing: ▆ ▁ ╭ ╮ ╰ ╯ … — ● ✔ ◇ ○ ✖ ⟳ › − – ‹ ▼ ‖ ▏ ▸ ↻ ▲
+eurlatgr.psfu.gz: 669 characters; missing: ▆ ▁ ╭ ╮ ╰ ╯ ✔ ◇ ○ ◆ ✖ ⟳ ▼ ‖ ▏ ▸ ↻ ▲
+LatArCyrHeb-16.psfu.gz: 557 characters; missing: ▆ ▁ ╭ ╮ ╰ ╯ … ● ↓ ✔ ↑ ◇ ← → ○ ◆ ✖ ⟳ ▼ ‖ ▏ ▸ ↻ ▲
+Lat2-Terminus16.psfu.gz: 331 characters; missing: ═ ▆ ▁ ║ ╭ ╮ ╰ ╯ ✔ ◇ ○ ╔ ╗ ╚ ╝ ◆ ✖ ⟳ ‖ ▏ ² ▸ ↻
+# After the correction, the screen with --ascii
+default8x16.psfu.gz: 280 characters; missing: none
+lat9w-16.psfu.gz: 289 characters; missing: none
+eurlatgr.psfu.gz: 669 characters; missing: none
+LatArCyrHeb-16.psfu.gz: 557 characters; missing: none
+Lat2-Terminus16.psfu.gz: 331 characters; missing: none
+# terminal.py: x86_64 static, then ARM64 in QEMU
+   Esc after 34 ms
+PASS keys (1.1 s)
+PASS write (1.6 s)
+   q: exit code 0, 0.10 s, 46 samples, file complete, device free
+   the window closes: exit code 1, 0.26 s, 47 samples, file complete, device free
+   SIGTERM: exit code 1, 0.01 s, 46 samples, file complete, device free
+   SIGINT: exit code 1, 0.01 s, 46 samples, file complete, device free
+   SIGHUP: exit code 1, 0.01 s, 46 samples, file complete, device free
+PASS end (9.3 s)
+   Esc after 33 ms
+PASS keys (1.4 s)
+PASS write (1.8 s)
+   q: exit code 0, 0.12 s, 46 samples, file complete, device free
+   the window closes: exit code 1, 0.31 s, 47 samples, file complete, device free
+   SIGTERM: exit code 1, 0.06 s, 46 samples, file complete, device free
+   SIGINT: exit code 1, 0.06 s, 46 samples, file complete, device free
+   SIGHUP: exit code 1, 0.06 s, 46 samples, file complete, device free
+PASS end (10.8 s)

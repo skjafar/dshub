@@ -1,0 +1,22 @@
+[package]
+name = "dshub-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "DSHub in a terminal: device monitoring and control over SSH"
+
+[dependencies]
+dshub-core = { path = "../core" }
+ratatui = "0.30"
+unicode-width = "0.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["signal"] }
+log = { workspace = true }
+jiff = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+# poll() for the key reader, and the size and the input queue of the terminal.
+libc = "0.2"

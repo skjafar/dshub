@@ -1,0 +1,9 @@
+== the lock in Session::send is off
+test session::tests::a_read_only_session_sends_no_control_write_or_command ... FAILED
+test profile_store::tests::a_read_only_load_changes_no_file ... ok
+thread 'session::tests::a_read_only_session_sends_no_control_write_or_command' (865062) panicked at crates/core/src/session.rs:1146:13:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 89 filtered out; finished in 0.02s
+== the lock is on
+test profile_store::tests::a_read_only_load_changes_no_file ... ok
+test session::tests::a_read_only_session_sends_no_control_write_or_command ... ok
+test result: ok. 90 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.41s

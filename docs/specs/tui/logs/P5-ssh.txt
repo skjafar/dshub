@@ -1,0 +1,16 @@
+# T7, 200 ms, 128 kbit/s in each direction, 5 frames/s, with a recording.
+# "echo" is the control: the delay of the connection and the computer, without dshub-tui.
+== Before the corrections of the pacing
+fast, 300 s: first reaction ms median 238, 95 % 256, highest 300
+plot, 300 s: first reaction ms median 250, 95 % 281, highest 446
+table, 300 s: first reaction ms median 239, 95 % 251, highest 306
+plot, 30 s, with parts limited in bytes: the plot is complete 23.29 s after a pause, longest 24.16 s
+== The final program, 300 s, the four tasks ran at the same time
+echo: 247 keys, reaction ms median 222, 95 % 232, highest 236 | computer: load 0.98
+table: 238 keys, first reaction ms median 261, 95 % 275, highest 293, complete 261, 275, 293 | median of the first half 260, of the second 262 | 1.1 KB/s, 6.5 parts/s | SSH client stopped: end after 0.12 s, 46048 samples in a complete file | computer: load 0.98, 4030 MB available | slow keys: 291 ms at 103 s after 900 bytes, 293 ms at 133 s after 1024 bytes
+plot: 212 keys, first reaction ms median 248, 95 % 262, highest 355, complete 392, 540, 570 | median of the first half 391, of the second 395 | 5.5 KB/s, 27.7 parts/s | SSH client stopped: end after 0.12 s, 50857 samples in a complete file | computer: load 1.02, 4084 MB available | the plot is complete 1.86 s after a pause, longest 3.92 s | slow keys: 355 ms at 78 s after 3087 bytes, 302 ms at 299 s after 2159 bytes
+fast: 239 keys, first reaction ms median 259, 95 % 271, highest 287, complete 259, 271, 287 | median of the first half 260, of the second 259 | 1.1 KB/s, 6.8 parts/s | SSH client stopped: end after 0.12 s, 68794 samples in a complete file | computer: load 0.98, 4005 MB available
+== After the key lines show all keys, 50 s, three tasks at the same time
+echo: 42 keys, reaction ms median 224, 95 % 234, highest 235 | computer: load 3.05
+table: 40 keys, first reaction ms median 258, 95 % 271, highest 285, complete 258, 271, 285 | median of the first half 257, of the second 258 | 1.1 KB/s, 6.7 parts/s | SSH client stopped: end after 0.12 s, 8426 samples in a complete file | computer: load 2.88, 2436 MB available
+plot: 36 keys, first reaction ms median 245, 95 % 273, highest 381, complete 371, 438, 471 | median of the first half 357, of the second 381 | 5.2 KB/s, 24.8 parts/s | SSH client stopped: end after 0.12 s, 12895 samples in a complete file | computer: load 6.08, 2365 MB available | the plot is complete 1.52 s after a pause, longest 2.56 s | slow keys: 381 ms at 32 s after 3260 bytes, 345 ms at 35 s after 2215 bytes

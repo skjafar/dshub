@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only              CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Stream ──────────────────────────────────────────────────────────────────────────────────────────╮
+│ · No stream                                                                                      │
+│                                                                                                  │
+│ S starts a stream. The device then sends its samples to this computer.                           │
+│                                                                                                  │
+│                                                                                                  │
+│                 ╔ Start a stream ══════════════════════════════════════════════╗                 │
+│                 ║   Address        10.0.0.21, the connected device             ║                 │
+│                 ║   Source      ‹ ADC › 48 kHz, 6 channels                     ║                 │
+│                 ║   Samples     ‹ Pick ›  one sample of N                      ║                 │
+│                 ║   N           1       about 7.7 Mbit/s from the device       ║                 │
+│                 ║   Lease       2000    ms: the device stops with no renewal   ║                 │
+│                 ║   Memory      10      s of samples. Older data: high and low ║                 │
+│                 ║ › Channels    5 of 6                                         ║                 │
+│                 ║ [x] ADC0       [ ] ADC1       [x] VIN        [x] VOUT        ║                 │
+│                 ║ [x] DUTY       [x] FLAGS                                     ║                 │
+│                 ║ ● Enter starts the stream                                    ║                 │
+│                 ╚══════════════════════════════════════════════════════════════╝                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Line  ←→ Change  Space On/Off  A All channels  Enter Start  Esc Cancel
+

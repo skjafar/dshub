@@ -1,0 +1,24 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only  CNC Motor C…
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Stream  100 ms  live ───────────────────────────────────────────────────  ↓ ─╮
+│ ✔ Streaming  ADC 6 ch 48 kHz  2400 packets/s  lost 1200  skipped 480         │
+│ I32 · V  1 ADC0 -0.026000                                                    │
+│        5│  ⣠⠴⠲⢤⡀   ░░░░░░░░⢀⡤⠖⢦⡀          ░░░░░░░░░░░░░░░░░ ⢀⡤⠖⠦⣄            │
+│         │⢠⠞⠁   ⠹⣄  ░░░░░░░⠰⠋   ⠙⢦⡀        ░░░░░░░░░░░░░░░░░⡴⠋   ⠈⢧⡀          │
+│       ╔ Channels of the stream ══════════════════════════════════════╗    ⣠1 │
+│       ║ [x] ADC0                                                     ║  ⢀⡼⠁  │
+│       ║ [ ] ADC1                                                     ║⠦⠖⠋    │
+│ F32 · ║ [x] VIN                                                      ║       │
+│       ║ [x] VOUT                                                     ║⠒⠲⠤⠤⠤1 │
+│       ║ [x] DUTY                                                     ║       │
+│       ║ [x] FLAGS                                                    ║       │
+│       ╚══════════════════════════════════════════════════════════════╝       │
+│         │⠒⠒⠦⠤⠤⠤⠖⠒⠒⠒⠚░░░░░░⠐⠲⠤⠤⠤⠴⠒⠒⠒⠒⠋⠉⠉⠓⠒⠒░░░░░░░░░░░░░░░░⠒⠒⠲⠤⠤⠤⠴⠒⠒⠒⠒⠋⠉⠉⠓⠒⠒2 │
+│ F32  1 DUTY   0.60000                                                        │
+│      0.6│⠦⣄        ░░░░░░░⢠⡀            ⣠⠖░░░░░░░░░░░░░░░░⠲⢤⡀           ⢀⣠⠖1 │
+│          -100 ms   !                   -50 ms                           now  │
+╰─ ! 2 losses. The last one: 1200 frames are missing (25 ms), 1200 frames in …─╯
+
+ ↑↓ Select  Space Hide/Show  A All  Enter Close
+
+

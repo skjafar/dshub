@@ -1,0 +1,24 @@
+# Compile check on Linux with the official Rust 1.100.1: cargo check and cargo clippy -D warnings, -p dshub-core -p dshub-tui --all-targets
+== Windows, cargo check, before the correction
+warning: variant `Reply` is never constructed
+warning: constant `REPLY` is never used
+warning: constant `PASTE_START` is never used
+warning: constant `PASTE_END` is never used
+warning: constant `LONGEST_PASTE` is never used
+warning: struct `Parser` is never constructed
+warning: methods `waits`, `timeout`, `feed`, and `pasted` are never used
+warning: function `find` is never used
+warning: function `key` is never used
+warning: enum `Step` is never used
+warning: function `parse` is never used
+warning: function `escape` is never used
+warning: function `letter` is never used
+warning: `dshub-tui` (bin "dshub-tui") generated 13 warnings
+== Windows, cargo check, after
+    Finished `dev` profile [unoptimized] target(s) in 1.63s
+== Windows, clippy, after
+    Finished `dev` profile [unoptimized] target(s) in 10.10s
+== macOS (ARM64), cargo check
+    Finished `dev` profile [unoptimized] target(s) in 35.59s
+== macOS, clippy
+    Finished `dev` profile [unoptimized] target(s) in 10.10s

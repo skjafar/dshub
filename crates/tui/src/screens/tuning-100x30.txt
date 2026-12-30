@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session        CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+ CNC · Tuning  3 of 3  rows 1–24 of 27  ▼
+╭ X axis ────────────────────────────────────────╮╭ Y axis ────────────────────────────────────────╮
+│ Name                 Value Unit                ││ Name                 Value Unit                │
+│ Max velocity        10 000 counts… [ Write ]   ││ Max velocity        10 000 counts… [ Write ]   │
+│ Max accelerat…        5000 counts… [ Write ]   ││ Max accelerat…        5000 counts… [ Write ]   │
+│ Kp                       —         [ Write ]   ││ Kp                       —         [ Write ]   │
+│ Ki                       —         [ Write ]   ││ Ki                       —         [ Write ]   │
+│ Kd                       —         [ Write ]   ││ Kd                       —         [ Write ]   │
+│ Steps per mm             — counts… [ Write ]   ││ Steps per mm             — counts… [ Write ]   │
+│ Home position            — counts  [ Write ]   ││ Home position            — counts  [ Write ]   │
+╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
+╭ Z axis ────────────────────────────────────────╮╭ Spindle ───────────────────────────────────────╮
+│ Name                 Value Unit                ││ Name                 Value Unit                │
+│ Max velocity          8000 counts… [ Write ]   ││ Max speed                — RPM     [ Write ]   │
+│ Max accelerat…        4000 counts… [ Write ]   ││ Acceleration             — RPM/s   [ Write ]   │
+│ Kp                       —         [ Write ]   │╰────────────────────────────────────────────────╯
+│ Ki                       —         [ Write ]   │╭ Homing and stopping ───────────────────────────╮
+│ Kd                       —         [ Write ]   ││ Name                 Value Unit                │
+│ Steps per mm             — counts… [ Write ]   ││ Homing speed             — counts… [ Write ]   │
+│ Home position            — counts  [ Write ]   ││ E-stop decel.            — counts… [ Write ]   │
+╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
+╭ Flash memory ──────────────────────────────────╮
+│ [ Write flash ]   [ Read flash ]               │
+│ Point at a row to type a new value, then press │
+│ Write. Each write asks first and shows its     │
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record  P Profile
+ Tab View  Esc Clear  F1 Help  Q Quit

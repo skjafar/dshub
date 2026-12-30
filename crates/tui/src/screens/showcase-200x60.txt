@@ -1,0 +1,60 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                                                                                                                               Default
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+ Widget showcase  1 of 2
+╭────────────────────────────────────────────────────────────────╮╭ Value Readout ─────────────────────────────────────────────────╮╭ Gauge ─────────────────────────────────────────────────────────╮
+│ Widget showcase                                                ││ One value, large and borderless; it can also scale by a        ││ A value on an arc, coloured by its limits.                     │
+│ Every widget kind, bound to the datastream library's system    ││ factor.                                                        ││ Protocol errors         ✖       4660              Many errors  │
+│ registers so it shows live values on any device. Writes go to  ││ Packets received                4660                           ││ 0 ████████████████████████████████████████████████████████ 100 │
+│ PLACEHOLDER and ask first. Turn on Edit dashboard to see how   │╰────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────╯
+│ each one is configured.                                        │╭ Progress Bar ──────────────────────────────────────────────────╮╭ State LED ─────────────────────────────────────────────────────╮
+╰────────────────────────────────────────────────────────────────╯│ A value between a minimum and a maximum.                       ││ A lamp in the colour of the matching state.                    │
+╭ Status Matrix ─────────────────────────────────────────────────╮│ Uptime, first hour              4660 s                         ││ Control interface        ○ 4660                                │
+│ The bits of a word, lit when set.                              ││ ██████████████████████████████████████████████████████████████ │╰────────────────────────────────────────────────────────────────╯
+│ Packet count, low bits                                         │╰────────────────────────────────────────────────────────────────╯╭ Button ────────────────────────────────────────────────────────╮
+│ 15○  14○  13○  12●  11○  10○   9●   8○                         │╭ Dropdown ──────────────────────────────────────────────────────╮│ Writes a value or sends a command.                             │
+│  7○   6○   5●   4●   3○   2●   1○   0○                         ││ Picks one of a few named values.                               ││ [ Write 1 to PLACEHOLDER ]                                     │
+╰────────────────────────────────────────────────────────────────╯│ PLACEHOLDER              ‹ Auto ›                              │╰────────────────────────────────────────────────────────────────╯
+╭ Value Write ───────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────╯╭ Directional Control ───────────────────────────────────────────╮
+│ Types a value and writes it.                                   │╭ Data Table ────────────────────────────────────────────────────╮│ Sends a command per direction.                                 │
+│ PLACEHOLDER                        2              [ Write ]    ││ Several values in aligned rows.                                ││ Example commands                                               │
+╰────────────────────────────────────────────────────────────────╯│ Library registers                                              ││ [ Left      ]               [ Right     ]                      │
+╭ Alarm List ────────────────────────────────────────────────────╮│ Packets                         4660                           │╰────────────────────────────────────────────────────────────────╯
+│ Rows that warn by rule.                                        ││ Errors                          4660                           │╭ Device Info ───────────────────────────────────────────────────╮
+│ Link health                                                    ││ Control                         4660                           ││ The connected device and who controls it.                      │
+│ DS_ERROR_COUNT          ! Errors                               ││ Seconds                         4660                           ││ Device                                                         │
+│ Control                 ✔ Held                                 │╰────────────────────────────────────────────────────────────────╯│ State     ✔ Connected                                          │
+╰────────────────────────────────────────────────────────────────╯╭ Container ─────────────────────────────────────────────────────╮│ Device    CNC-01                                               │
+╭ Mini-Plot ─────────────────────────────────────────────────────╮│ Groups widgets under a title.                                  ││ Address   10.0.0.21:2009                                       │
+│ A short trend of one value.                                    ││ Group                                                          ││ Control   no interface                                         │
+│ Uptime                          4660                           ││ Errors                          4660                           │╰────────────────────────────────────────────────────────────────╯
+│    6000 │                                 ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀        ││ UDP control              · Not held                            │╭ Label ─────────────────────────────────────────────────────────╮
+│         │                ⣀⣀⣀⡤⠤⠤⠴⠒⠒⠒⠚⠉⠉⠉⠉⠉⠉⠁           ⠈⠉⠉⠉⠉⠉⠉⠓ │╰────────────────────────────────────────────────────────────────╯│ Text with no border.                                           │
+│         │      ⣀⣀⡤⠤⠴⠒⠒⠚⠉⠉⠁                                     │                                                                  │ Labels are plain text for headings, notes and instructions.    │
+│         │⠤⠤⠖⠒⠋⠉⠁                                               │                                                                  ╰────────────────────────────────────────────────────────────────╯
+│       0 │                                                      │
+╰────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit

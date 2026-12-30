@@ -87,6 +87,50 @@ A loss shows as a jump of `index` in the CSV. The stream settings are locked dur
 
 A device sends its stream to one host at a time. If the pane shows a warning about the receive buffer, follow the remedy in the warning.
 
+## DSHub in a terminal
+
+`dshub-tui` is a second program for a computer with no desktop, or for an SSH session. It uses the same device communication, Profiles and safety rules as DSHub. It needs no OpenGL, X11, Wayland or fonts.
+
+**CAUTION: `E_STOP` and `EMERGENCY STOP` in `dshub-tui` are not a safety device.** They need the network, the computer and the terminal. A connection can be late or can stop.
+
+```sh
+cargo run --locked --release -p dshub-tui -- 192.168.1.20 --profile "CNC Motor Controller"
+```
+
+To use it over SSH, start it on the computer that can reach the device. The option `-t` is necessary:
+
+```sh
+ssh -t user@computer ./dshub-tui 192.168.1.20
+```
+
+With no address, the program shows the devices on the network. `dshub-tui --help` shows all options:
+
+- `--read-only` refuses Control, writes and commands.
+- `--ascii` uses only plain characters. This is automatic in a Linux console.
+- `--udp` uses UDP and not TCP.
+
+The last lines of the screen show the keys of each view, and `F1` shows all keys. These are the most important ones:
+
+| Key | Function |
+|---|---|
+| `1` to `8`, `D` | Registers, Parameters, System, Commands, Plot, Dashboard, Stream, Log and Connect |
+| `/` | Find an entry |
+| `C` | Take Control (a dialog asks first) |
+| `Enter` | Write the selected value, or use the selected button |
+| `G` | Add the selected value to the Plot |
+| `N` | Next plot or next dashboard |
+| `R` | Start or stop a recording of the readings |
+| `S`, `F` in the Stream | Start or stop the stream, and record it |
+| `P` | Select a Profile |
+| `Q` | Quit |
+
+- **One client:** a device serves one TCP client at a time. Close the connection in DSHub before you use `dshub-tui`, or use UDP.
+- **Profiles:** `dshub-tui` reads the Profiles of DSHub and `.dshub-profile` files, but it does not change them. To edit maps and dashboards, use DSHub.
+- **Critical commands:** type the name of the device, and then press `Enter`.
+- **Recordings:** they go to the same folder as the recordings of DSHub.
+
+`dshub-tui` is tested on Linux. It compiles for Windows and macOS, but nobody has used it there yet.
+
 ## Without hardware
 
 ```sh
@@ -124,6 +168,8 @@ An opt-in native smoke fixture renders panes against the emulator with real devi
 | `src/ui/stream_pane.rs` | Stream pane |
 | `src/ui/values.rs` | Saving and restoring register and parameter values |
 | `crates/core/` | Package `dshub-core`: all parts with no user interface |
+| `crates/tui/` | Package `dshub-tui`: DSHub in a terminal |
+| `crates/tui/tests/terminal.py` | Runs `dshub-tui` in a terminal on Linux, macOS or Windows |
 | `crates/core/src/session.rs` | Session actor, writes, subscriptions and Plot histories |
 | `crates/core/src/profile_store.rs`, `recording.rs` | Profile files and recordings of readings |
 | `crates/core/src/model.rs` | Maps, Profiles, bindings, typed values and persistent domain models |
@@ -131,6 +177,7 @@ An opt-in native smoke fixture renders panes against the emulator with real devi
 | `crates/core/src/map_files.rs` | Firmware header and command-map import/export |
 | `crates/core/src/backend/` | Existing Rust commands, communicator, discovery, polling and protocol types adapted to run without Tauri |
 | `crates/core/src/backend/stream/` | Sample stream: protocol, receiver, sample store and recording |
+| `crates/core/src/stream_view.rs` | Rules for a stream view: groups, lanes, ranges and texts |
 | `crates/core/src/runtime.rs` | Bounded in-process backend event bridge |
 | `crates/core/src/cnc_dashboard.rs` | Bundled CNC operator dashboards |
 | `crates/core/src/showcase_dashboard.rs` | Default Profile widget showcase |
@@ -151,7 +198,7 @@ The former Tauri/React application was removed; its sources are kept at the `tau
 
 ## Distribution
 
-`./build.sh bin` builds the release binary; `./build.sh pkg` also creates a Debian package on Debian-compatible hosts. `build.bat bin` builds the Windows executable. The GitHub workflow builds and checks Linux, Windows and macOS; version tags publish native archives, a macOS app bundle and the Linux Debian package. Windows binaries are signed and the macOS bundle is signed and notarized when the certificates are configured as repository secrets.
+`./build.sh bin` builds the release binary; `./build.sh pkg` also creates a Debian package on Debian-compatible hosts. `./build.sh tui` builds `dshub-tui` for Linux as one static file (5.8 MB on x86_64). It needs the Rust target `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`. `build.bat bin` builds the Windows executable. The GitHub workflow builds and checks Linux, Windows and macOS; version tags publish native archives, a macOS app bundle and the Linux Debian package. They also publish `dshub-tui` as separate archives for Linux x86_64, Linux ARM64, Windows and macOS. Windows binaries are signed and the macOS bundle is signed and notarized when the certificates are configured as repository secrets.
 
 The AUR recipe under `aur-bin/` is published as [`dshub-bin`](https://aur.archlinux.org/packages/dshub-bin). For a new release, bump `pkgver`, run `updpkgsums` once the GitHub release exists, regenerate `.SRCINFO` with `makepkg --printsrcinfo`, and push both files to the AUR repository.
 

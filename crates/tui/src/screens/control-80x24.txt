@@ -1,0 +1,24 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only: a UDP datast…
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Registers  15 of 15  ⟳ 500 ms ───────────────────────────────────────────────╮
+│ Addr Name                              Value Unit        Last write          │
+│    0 CONTROLLER_STATE                      2 READY    R                      │
+│    1 MOTOR_X_ENCODER                  12 480 counts   R                      │
+│    2 MOTOR_Y_ENCODER                   -3215 counts   R                      │
+│    3 MOTOR_Z_ENCODER                     800 counts   R                      │
+│    4 S╔ Control ═════════════════════════════════════════════════════╗       │
+│    5 S║ Take Control of CNC-01?                                      ║       │
+│    6 M║ Now a UDP datastream client has Control and will lose it.    ║       │
+│    7 M║                                                              ║       │
+│    8 M║ With Control, this session can write values and send         ║       │
+│    9 S║ commands.                                                    ║       │
+│   10 M╚══════════════════════════════════════════════════════════════╝       │
+│   11 MOTOR_Y_SETPOINT                  -3200 counts   RW                     │
+│   12 MOTOR_Z_SETPOINT                    800 counts   RW                     │
+│   13 SPINDLE_SPEED_SETPOINT             6000 RPM      RW                     │
+│   14 JOG_DISTANCE                        100 counts   RW                     │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ Enter Take Control  Esc Cancel
+

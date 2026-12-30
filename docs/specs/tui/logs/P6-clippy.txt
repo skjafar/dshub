@@ -1,0 +1,4 @@
+    Checking dshub-tui v0.4.0 (./crates/tui)
+    Finished `dev` profile [unoptimized] target(s) in 1.63s
+clippy 0
+format ok

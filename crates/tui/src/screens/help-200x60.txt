@@ -1,0 +1,60 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                                                                                                                  CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────╔ Help ══════════════════════════════════════════════════════════════════════╗──────────────────────────────╮╭ Inspector ─────────────────╮
+│ Addr Name                              Value Unit        La║ 1 to 8         Registers, Parameters, System, Commands, Plot, Dashboard,   ║                              ││CONTROLLER_STATE            │
+│    0 CONTROLLER_STATE                      2 READY    R    ║                Stream, Log                                                 ║                              ││Address  0                  │
+│    1 MOTOR_X_ENCODER                  12 480 counts   R    ║ Tab            The next view                                               ║                              ││Type     uint32_t           │
+│    2 MOTOR_Y_ENCODER                   -3215 counts   R    ║ D              Devices and connections                                     ║                              ││Access   read-only          │
+│    3 MOTOR_Z_ENCODER                     800 counts   R    ║ P              Select a Profile                                            ║                              ││Value    2                  │
+│    4 SPINDLE_RPM                        5998 RPM      R    ║ C              Take Control (it asks first)                                ║                              ││READY — Homed and ready to  │
+│    5 SPINDLE_LOAD                         41 %        R    ║ Esc            Clear: remove the filter, or remove a message               ║                              ││execute motion              │
+│    6 MOTOR_X_ENABLED                       1 Enabled  R    ║ R              Start or stop a recording                                   ║                              ││Raw      0x00000002         │
+│    7 MOTOR_Y_ENABLED                       1 Enabled  R    ║ Q, Ctrl+C      Quit                                                        ║                              ││Read at  hh:mm:ss           │
+│    8 MOTOR_Z_ENABLED                       1 Enabled  R    ║                                                                            ║                              ││                            │
+│    9 SPINDLE_ENABLED                       1 Enabled  R    ║ The letter of a key can be small or capital.                               ║                              ││Current state of the CNC    │
+│   10 MOTOR_X_SETPOINT                 12 500 counts   RW   ║                                                                            ║                              ││controller state machine.   │
+│   11 MOTOR_Y_SETPOINT                  -3200 counts   RW   ║ Arrows, PgUp, PgDn, Home, End   Select a row                               ║                              ││Updated internally by       │
+│   12 MOTOR_Z_SETPOINT                    800 counts   RW   ║ /              Find a name or an address                                   ║                              ││firmware; read-only.        │
+│   13 SPINDLE_SPEED_SETPOINT             6000 RPM      RW   ║ Enter          Write, send or connect (a dialog opens first)               ║                              ││                            │
+│   14 JOG_DISTANCE                        100 counts   RW   ║ Esc            Cancel in a dialog                                          ║                              ││    0  IDLE — Powered on, m…│
+│                                                            ║                                                                            ║                              ││    1  HOMING — Homing sequ…│
+│                                                            ║ Registers, Parameters and System:                                          ║                              ││    2  READY — Homed and re…│
+│                                                            ║ Space          Read the selected value one time                            ║                              ││    3  RUNNING — Actively e…│
+│                                                            ║ A              Automatic read on or off                                    ║                              ││    4  PAUSED — Motion paus…│
+│                                                            ║ + -            A longer or shorter time between the reads                  ║                              ││    5  ERROR — Fault condit…│
+│                                                            ║ F              Format: default, decimal, hexadecimal, binary               ║                              ││    6  E_STOP — Emergency s…│
+│                                                            ║ I              Inspector on or off                                         ║                              ││                            │
+│                                                            ║ G              Add the value to the plot, or remove it                     ║                              ││                            │
+│                                                            ║                                                                            ║                              ││                            │
+│                                                            ║ Plot:                                                                      ║                              ││                            │
+│                                                            ║ Space          Pause, or continue                                          ║                              ││                            │
+│                                                            ║ + -            Zoom: a shorter or longer time                              ║                              ││                            │
+│                                                            ║ Left, Right    Move in time, or move the cursor. End: the present time     ║                              ││                            │
+│                                                            ║ M              Cursor A, cursor B, no cursors                              ║                              ││                            │
+│                                                            ║ Y              Range of the Y axis                                         ║                              ││                            │
+│                                                            ║ E              Traces: hide, scale, remove, time between samples           ║                              ││                            │
+│                                                            ║ N              Next plot                                                   ║                              ││                            │
+│                                                            ║                                                                            ║                              ││                            │
+│                                                            ║ Dashboard:                                                                 ║                              ││                            │
+│                                                            ║ Arrows         Select a control                                            ║                              ││                            │
+│                                                            ║ Enter          Use the control. Some buttons send at once, as in DSHub     ║                              ││                            │
+│                                                            ║ N              Next dashboard                                              ║                              ││                            │
+│                                                            ║ PgUp, PgDn     Scroll                                                      ║                              ││                            │
+│                                                            ║                                                                            ║                              ││                            │
+│                                                            ║ Stream:                                                                    ║                              ││                            │
+│                                                            ║ S              Start (a dialog opens first), or stop. It needs no Control  ║                              ││                            │
+│                                                            ║ Space          Pause the picture, or continue. The stream does not stop    ║                              ││                            │
+│                                                            ║ + -            Zoom: a shorter or longer time                              ║                              ││                            │
+│                                                            ║ Left, Right    Move in time. End: the newest data                          ║                              ││                            │
+│                                                            ║ X              Channels: hide or show                                      ║                              ││                            │
+│                                                            ║ F              Record the stream to a file, or stop                        ║                              ││                            │
+│                                                            ║ Up, Down       Scroll the plots                                            ║                              ││                            │
+│                                                            ║ Losses         lost: on the network. skipped: in the device                ║                              ││                            │
+│                                                            ║                                                                            ║                              ││                            │
+│                                                            ║ Connect:                                                                   ║                              ││                            │
+│                                                            ║ S              Scan the network                                            ║                              ││                            │
+│                                                            ║ I              Type an address                                             ║                              ││                            │
+│                                                            ║ T              TCP or UDP                                                  ║                              ││                            │
+╰────────────────────────────────────────────────────────────╚════════════════════════════════════════════════════════════════════════════╝──────────────────────────────╯╰────────────────────────────╯
+
+ ↑↓ Move  Esc Close

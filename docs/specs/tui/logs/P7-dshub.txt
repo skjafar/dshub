@@ -1,0 +1,25 @@
+window (s) | frames/s | layout ms: median / 95 % / highest | full frame ms | CPU | memory MB | width
+        10 |     24.5 |   3.54 /   6.73 /  14.98 |  10.86 /  17.98 /  31.15 | 29 % | 156 | 950.000
+10::500,300 |     24.6 |   4.51 /   6.85 /  14.46 |  11.64 /  15.09 /  27.45 | 33 % | 158 | 950.000
+ 10:hidden |      0.1 |   0.82 /   0.82 /   0.82 |  11.78 /  11.78 /  11.78 | 11 % | 145 | 950.000
+exit 0
+time s | memory MB | file MB
+     6 |       108 |      18
+    12 |       127 |      37
+    18 |       147 |      56
+    24 |       165 |      75
+    30 |       187 |      94
+    36 |       207 |     113
+    42 |       208 |     132
+    48 |       209 |     151
+    54 |       210 |     170
+    60 |       210 |     189
+CPU 41 %
+stream-20261229-111627.dsraw: 130605 packets, 2873310 frames (59.9 s), lost 0 packets, missing 0 frames, 66 bytes per frame
+exit 0
+    Finished `dev` profile [unoptimized] target(s) in 23.01s
+    Finished `dev` profile [unoptimized] target(s) in 1.68s
+PASS stream
+PASS stream-light
+Screenshots: ./target/p7-shots
+exit 0

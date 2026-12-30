@@ -1,0 +1,44 @@
+== tui_check.py, release build, test device
+PASS write_without_control (1.2 s)
+PASS confirmed_write (1.3 s)
+PASS refused_write (1.2 s)
+PASS no_reply (6.1 s)
+PASS critical_command (1.2 s)
+PASS command_starts_with_cancel (1.2 s)
+PASS read_only (1.5 s)
+PASS paste (3.0 s)
+PASS lost_connection (2.7 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.12 s, 31 samples in the file
+   SIGINT: exit code 1, 0.12 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 0.42 s, 36 samples in the file
+PASS end (8.8 s)
+PASS plot (5.3 s)
+    ✖ Recording stopped after 1807 samples: No space left on device (os error 28)
+PASS full_disk (13.4 s)
+   31.0 reads/s in 54 s, exit code 1, 1860 samples in the file
+   longest time between two samples 510 ms (500 ms wanted)
+PASS stopped_terminal (61.4 s)
+
+== tui_check.py --emulator
+PASS write_without_control (1.3 s)
+PASS confirmed_write (1.6 s)
+PASS critical_command (1.4 s)
+PASS command_starts_with_cancel (1.5 s)
+PASS read_only (1.6 s)
+PASS lost_connection (3.1 s)
+PASS paste (3.2 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.12 s, 31 samples in the file
+   SIGINT: exit code 1, 0.12 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.12 s, 31 samples in the file
+   terminal gone: exit code 1, 0.57 s, 46 samples in the file
+PASS end (8.9 s)
+PASS views (2.3 s)
+
+== Before the corrections
+stopped_terminal: FAIL, 31.0 reads/s in 54 s, but 93 samples in the file
+one part of a picture: 14390 bytes, and 640 were 40 ms

@@ -29,5 +29,12 @@ Description: Native Rust device monitoring and control workstation
 CONTROL
     dpkg-deb --root-owner-group --build "$stage" "target/package/dshub_${version}_${arch}.deb"
     ;;
-  *) echo "Usage: $0 {dev|bin|run|test|pkg}" >&2; exit 2 ;;
+  tui)
+    # DSHub in the terminal: one static file for this computer. With rustup,
+    # install the target first: rustup target add "$target".
+    target="$(uname -m)-unknown-linux-musl"
+    cargo build --locked --release -p dshub-tui --target "$target"
+    ls -l "${CARGO_TARGET_DIR:-target}/$target/release/dshub-tui"
+    ;;
+  *) echo "Usage: $0 {dev|bin|run|test|pkg|tui}" >&2; exit 2 ;;
 esac

@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session        CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+ CNC · Operator  1 of 3  rows 1–24 of 28  ▼
+╭ Machine ───────────────────────────────────────╮╭ Jog ───────────────────────────────────────────╮
+│ Controller st… ✔ READY                         ││ Jog step       ‹ 100 counts ›                  │
+│ [ Clear errors ]   [ Reset E-stop ]            ││               [ Y+        ] [ Z+        ]      │
+│ [ EMERGENCY STOP ]                             ││ [ X−        ]               [ X+        ]      │
+│ [ Enable all axes ]   [ Disable all axes ]     ││ [ Z−        ] [ Y−        ]                    │
+│ [ Home all axes ]                              │╰────────────────────────────────────────────────╯
+╰─────────────────╔ Write JOG_DISTANCE ══════════════════════════════════════════╗─────────────────╮
+╭ Y axis ─────────║ Device value  100 counts Standard jog (100 counts)  (read at ║nts              │
+│ Position        ║ hh:mm:ss)                                                    ║                 │
+│    5000 │⠒⠒⠒⠒⠒⠲⠤║                                                              ║                 │
+│         │       ║   1 counts                                                1  ║                 │
+│         │       ║   10 counts                                              10  ║                 │
+│         │       ║   50 counts                                              50  ║⠒⠦⠤⠤⠤⣄⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀ │
+│   -5000 │       ║ ● 100 counts                                            100  ║nts  [ Write ]   │
+│ Target positi…  ║   500 counts                                            500  ║                 │
+│ Driver         ✔║   1000 counts                                          1000  ║ome X ]          │
+│ [ Enable ]   [ D╚══════════════════════════════════════════════════════════════╝─────────────────╯
+╰────────────────────────────────────────────────╯╭ Z axis ────────────────────────────────────────╮
+╭ Spindle ───────────────────────────────────────╮│ Position               800 counts              │
+│ Speed                 5998 RPM                 ││    5000 │⠉⠉⠉⠉⠉⠉⠉⠉⠉⠙⠒⠒⠒⠦⠤⢤⣀⣀⡀                   │
+│ 0 █████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 24 000 ││         │                  ⠉⠙⠒⠦⢤⣀⡀             │
+│ Load                    41 %                   ││         │                        ⠉⠙⠲⠤⣄⡀        │
+│ 0 ████████████████░░░░░░░░░░░░░░░░░░░░░░░░ 100 ││         │                             ⠉⠓⠲⢤⡀    │
+│ Target speed          6000 RPM     [ Write ]   ││    3000 │                                 ⠉⠓⠦⣄ │
+
+ ↑↓ Select  Enter Send  Esc Cancel
+

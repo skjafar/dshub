@@ -1,0 +1,24 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only  CNC Motor C…
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Plot 1 of 4  60 s  ‖ Paused at hh:mm:ss  Y auto  ⟳ 200 ms ───────────────────╮
+│    6000│           ⡏⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⢉⣉⣩⠭⠭⠭⠟⠛⠛⠛⠛⠛⠛⠛⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉12│
+│        │           ⡇         ⣀⣠⠴⠒⠋⠉                                          │
+│        │           ⣇⣀     ⢀⡴⠚⠁   ⣀⣀                          ⣀⣀              │
+│    4000│⡄        ⢀⡞⡇⠈⢳⡀ ⢠⠴⠋    ⢀⡞⠁⠈⢳⡀        ⢠⠞            ⢀⡞⠁⠈⠳⡄        ⢀⡴3 │
+│        │⢳⡀      ⢠⠏⢠⠇  ⢹⡴⠋     ⢀⡏    ⠹⡄      ⢀⡞            ⢠⠞    ⠹⡄      ⢠⠞   │
+│    200╔ Traces of Plot 1 ════════════════════════════════════════════╗ ⢀⡞    │
+│       ║ 1 SPINDLE_RPM                                                ║⢠⠞     │
+│       ║ 2 SPINDLE_SPEED_SETPOINT                                     ║⠋      │
+│       ║ 3 SPINDLE_LOAD                              ×100             ║       │
+│       ║                                                              ║─────  │
+│       ║ Time between the samples of all plots: 200 ms                ║mm:ss  │
+╰───────╚══════════════════════════════════════════════════════════════╝───────╯
+╭ Traces ──────────────────────────────────────────────────────────────────────╮
+│   Trace                      Now         Min         Max        Mean Unit    │
+│1━ SPINDLE_RPM               5998           0      5998.5      4390.1 RPM     │
+│2━ SPINDLE_SPEED_SET…        6000           0        6000        5000 RPM     │
+│3━ SPINDLE_LOAD ×100           41           9          41      23.465 %       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Space Hide  ←→ Scale  X Remove  +- Time  Enter Close
+

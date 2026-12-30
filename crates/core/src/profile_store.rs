@@ -20,6 +20,9 @@ pub struct Loaded {
     pub problems: Vec<String>,
 }
 
+/// Each Profile with its text, and each unreadable file with the reason.
+type Files = (Vec<(Profile, String)>, Vec<(PathBuf, String)>);
+
 impl ProfileStore {
     /// The store in the application data folder, if there is one.
     pub fn open() -> Option<Self> {
@@ -48,10 +51,32 @@ impl ProfileStore {
     }
     /// Reads every Profile file, ordered by `order` (ids) and then by name.
     pub fn load(&mut self, order: &[String]) -> Loaded {
+        let (found, unreadable) = self.files();
         let mut profiles = vec![];
-        let mut problems = vec![];
+        for (profile, text) in found {
+            self.written.insert(profile.id.clone(), text);
+            profiles.push(profile);
+        }
+        let problems = unreadable.iter().map(|(p, e)| set_aside(p, e)).collect();
+        sort(&mut profiles, order);
+        Loaded { profiles, problems }
+    }
+    /// Like [`Self::load`], for a program that must not change the folder:
+    /// a file that cannot be read stays where it is.
+    pub fn read(&self, order: &[String]) -> Loaded {
+        let (found, unreadable) = self.files();
+        let mut profiles: Vec<_> = found.into_iter().map(|(profile, _)| profile).collect();
+        let problems = unreadable
+            .iter()
+            .map(|(p, e)| format!("{} ({e})", p.display()))
+            .collect();
+        sort(&mut profiles, order);
+        Loaded { profiles, problems }
+    }
+    fn files(&self) -> Files {
+        let (mut found, mut unreadable) = (vec![], vec![]);
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
-            return Loaded { profiles, problems };
+            return (found, unreadable);
         };
         for entry in entries.flatten() {
             let path = entry.path();
@@ -65,21 +90,11 @@ impl ProfileStore {
                         .map(|p| (p, text))
                         .map_err(|e| e.to_string())
                 }) {
-                Ok((profile, text)) => {
-                    self.written.insert(profile.id.clone(), text);
-                    profiles.push(profile);
-                }
-                Err(e) => problems.push(set_aside(&path, &e)),
+                Ok(profile) => found.push(profile),
+                Err(e) => unreadable.push((path, e)),
             }
         }
-        let rank = |p: &Profile| {
-            order
-                .iter()
-                .position(|id| id == &p.id)
-                .unwrap_or(usize::MAX)
-        };
-        profiles.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.name.cmp(&b.name)));
-        Loaded { profiles, problems }
+        (found, unreadable)
     }
     /// Writes changed Profiles and removes files of deleted ones.
     pub fn save(&mut self, profiles: &[Profile]) -> Result<(), String> {
@@ -107,10 +122,21 @@ impl ProfileStore {
     }
 }
 
+/// Sorts by the position of the id in `order`, and then by name.
+fn sort(profiles: &mut [Profile], order: &[String]) {
+    let rank = |p: &Profile| {
+        order
+            .iter()
+            .position(|id| id == &p.id)
+            .unwrap_or(usize::MAX)
+    };
+    profiles.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.name.cmp(&b.name)));
+}
+
 /// Replaces `path` with `text`: written to a temporary file and synced
 /// before the rename, so a power cut leaves the old or the new file, never
 /// an empty one. The version being replaced is kept as `<name>.json.bak`.
-fn write_atomically(path: &Path, text: &str) -> Result<(), String> {
+pub fn write_atomically(path: &Path, text: &str) -> Result<(), String> {
     use std::io::Write;
     let temporary = path.with_extension("json.tmp");
     let mut file = std::fs::File::create(&temporary).map_err(|e| e.to_string())?;
@@ -161,6 +187,31 @@ mod tests {
         let removed = profiles.pop().unwrap();
         store.save(&profiles).unwrap();
         assert!(!store.path(&removed.id).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_read_only_load_changes_no_file() {
+        let dir = temporary_dir("read");
+        let profiles = default_profiles();
+        ProfileStore::at(dir.clone()).save(&profiles).unwrap();
+        std::fs::write(dir.join("broken.json"), "{ not json").unwrap();
+        let files = || {
+            let mut names: Vec<_> = std::fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .map(|e| (e.file_name(), std::fs::read(e.path()).unwrap()))
+                .collect();
+            names.sort();
+            names
+        };
+        let before = files();
+        let order: Vec<String> = profiles.iter().rev().map(|p| p.id.clone()).collect();
+        let loaded = ProfileStore::at(dir.clone()).read(&order);
+        assert_eq!(loaded.profiles.len(), profiles.len());
+        assert_eq!(loaded.profiles[0].id, order[0]);
+        assert_eq!(loaded.problems.len(), 1);
+        assert_eq!(files(), before);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

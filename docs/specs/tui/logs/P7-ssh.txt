@@ -1,0 +1,5 @@
+# T7, 200 ms, 128 kbit/s in each direction, 5 frames/s, 300 s, full stream and raw recording
+stream: 178 keys, first reaction ms median 256, 95 % 273, highest 337, complete 650, 960, 982 | median of the first half 607, of the second 713 | 7.0 KB/s, 26.5 parts/s | SSH client stopped: end after 0.14 s, 46598 samples in a complete file | computer: load 0.52, 1092 MB available | stream: 666310 packets in the file, 0 dropped at the socket, 313 late | slow keys: 322 ms at 120 s after 3070 bytes, 337 ms at 243 s after 3859 bytes, 312 ms at 250 s after 3085 bytes
+# Order of the packets on the simulated link, with a small receiver and no DSHub program, 12 s
+no slow TCP traffic: 26179 packets, 0 late, lost 0
+slow TCP traffic: 26179 packets, 6 late, lost 0; 26178 packets, 2 late, lost 0

@@ -1,0 +1,7 @@
+# T6, 120 x 40, 60 s, both programs at the same time
+The task, static: 1.384 % of one core (dshub-tui 0.80, tokio-rt-worker 0.53, writer 0.03, keys 0.02), RSS 6.7 MB, anonymous 2.0 MB, 16.66 KB/s, 13.1 frames/s | computer: load 1.77, 2661 MB available
+The task, normal: 1.190 % of one core (dshub-tui 0.61, tokio-rt-worker 0.53, writer 0.03, keys 0.02), RSS 9.6 MB, anonymous 2.5 MB, 17.38 KB/s, 12.7 frames/s | computer: load 1.77, 2642 MB available
+# Size in bytes
+4938528 target/static/aarch64-unknown-linux-musl/release/dshub-tui
+5793008 target/static/x86_64-unknown-linux-musl/release/dshub-tui
+5610392 target/release/dshub-tui

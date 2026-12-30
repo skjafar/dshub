@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                           Default
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+ Widget showcase  1 of 2  rows 1–24 of 48  ▼
+╭────────────────────────────────────────────────╮╭ Value Readout ─────────────────────────────────╮
+│ Widget showcase                                ││ One value, large and borderless; it can also   │
+│ Every widget kind, bound to the datastream     ││ scale by a factor.                             │
+│ library's system registers so it shows live    ││ Packets recei…        4660                     │
+│ values on any device. Writes go to PLACEHOLDER │╰────────────────────────────────────────────────╯
+│ and ask first. Turn on Edit dashboard to see   │╭ Gauge ─────────────────────────────────────────╮
+│ how each one is configured.                    ││ A value on an arc, coloured by its limits.     │
+╰────────────────────────────────────────────────╯│ Protocol erro…✖       4660         Many errors │
+╭ Progress Bar ──────────────────────────────────╮│ 0 ████████████████████████████████████████ 100 │
+│ A value between a minimum and a maximum.       │╰────────────────────────────────────────────────╯
+│ Uptime, first…        4660 s                   │╭ State LED ─────────────────────────────────────╮
+│ ██████████████████████████████████████████████ ││ A lamp in the colour of the matching state.    │
+╰────────────────────────────────────────────────╯│ Control inter… ○ 4660                          │
+╭ Status Matrix ─────────────────────────────────╮╰────────────────────────────────────────────────╯
+│ The bits of a word, lit when set.              │╭ Button ────────────────────────────────────────╮
+│ Packet count, low bits                         ││ Writes a value or sends a command.             │
+│ 15○  14○  13○  12●  11○  10○   9●   8○         ││ [ Write 1 to PLACEHOLDER ]                     │
+│  7○   6○   5●   4●   3○   2●   1○   0○         │╰────────────────────────────────────────────────╯
+╰────────────────────────────────────────────────╯╭ Dropdown ──────────────────────────────────────╮
+╭ Value Write ───────────────────────────────────╮│ Picks one of a few named values.               │
+│ Types a value and writes it.                   ││ PLACEHOLDER    ‹ Auto ›                        │
+│ PLACEHOLDER              2         [ Write ]   │╰────────────────────────────────────────────────╯
+╰────────────────────────────────────────────────╯╭ Directional Control ───────────────────────────╮
+╭ Data Table ────────────────────────────────────╮│ Sends a command per direction.                 │
+
+ ↑↓←→ Select  Enter Use  N Next dashboard  PgUp/PgDn Scroll  C Control  R Record  P Profile
+ Tab View  Esc Clear  F1 Help  Q Quit

@@ -1,0 +1,60 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◆ Control: this session                                                                                                            CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Commands  26 of 26 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Code Command                        Description                                                                                                                                        Last result  │
+│     0 ENABLE_ALL_MOTORS              Enable all motor axes                                                                                                                                           │
+│     1 DISABLE_ALL_MOTORS             Disable all motor axes                                                                                                                                          │
+│     2 ENABLE_MOTOR_X                 Enable X-axis motor                                                                                                                                             │
+│     3 ENABLE_MOTOR_Y                 Enable Y-axis motor                                                                                                                                             │
+│     4 ENABLE_MOTOR_Z                 Enable Z-axis motor                                                                                                                                             │
+│     5 DISABLE_MOTOR_X                Disable X-axis motor                                                                                                                                            │
+│     6 DISABLE_MOTOR_Y                Disable Y-axis motor                                                                                                                                            │
+│     7 DISABLE_MOTOR_Z                Disable Z-axis motor                                                                                                                                            │
+│     8 ENABLE_SPINDLE                 Enable spindle motor                                                                                                                                            │
+│     9 DISABLE_SPINDLE                Disable spindle motor                                                                                                                                           │
+│    10 HOME_ALL                       Home all axes                                                                                                                                                   │
+│    11 HOME_X                         Home X-axis                                                                                                                                                     │
+│    12 HOME_Y                         Home Y-axis                                                                                                                                                     │
+│    13 HOME_Z                         Home Z-axis                                                                                                                                                     │
+│    14 E_STOP                         Emergency stop                                                                                                                                                  │
+│    15 RESET_E_STOP                   Reset emergency stop                                                                                                                                            │
+│    16 CLEAR_ERRORS                   Clear error state                                                                                                                                               │
+│    20 JOG_X_POSITIVE                 Jog X-axis positive                                                                                                                                             │
+│    21 JOG_X_NEGATIVE                 Jog X-axis negative                                                                                                                                             │
+│    22 JOG_Y_POSITIVE                 Jog Y-axis positive                                                                                                                                             │
+│    23 JOG_Y_NEGATIVE                 Jog Y-axis negative          ╔ Critical command ════════════════════════════════════════════╗                                                                   │
+│    24 JOG_Z_POSITIVE                 Jog Z-axis positive          ║ Send Reset Firmware (65002) to CNC-01?                       ║                                                                   │
+│    25 JOG_Z_NEGATIVE                 Jog Z-axis negative          ║ Restart the device                                           ║                                                                   │
+│ 65000 Read Flash                     Load parameters from flash   ║                                                              ║                                                                   │
+│ 65001 Write Flash                  ! Persist parameters to flash  ║ Value  0                                                     ║                                                                   │
+│ 65002 Reset Firmware               ! Restart the device           ║                                                              ║                                                                   │
+│                                                                   ║ Type the name of the device: CNC-01                          ║                                                                   │
+│                                                                   ║ > CNC▏                                                       ║                                                                   │
+│                                                                   ║ Enter works only when the name is correct.                   ║                                                                   │
+│                                                                   ║ [ Cancel ]                                                   ║                                                                   │
+│                                                                   ╚══════════════════════════════════════════════════════════════╝                                                                   │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ Enter Send, if the name is correct  Tab Next field  Esc Cancel

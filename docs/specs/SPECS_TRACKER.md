@@ -6,7 +6,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
-| [DSHub in the terminal (`dshub-tui`)](tui/tui.md) | Active | 2026-12-26 | — | — |
+| [DSHub in the terminal (`dshub-tui`)](tui/tui.md) | Closed | 2026-12-26 | 2026-12-30 | `dshub-tui` monitors and controls a device over SSH with 11 MB of memory (DSHub 79.5 MB); the tests on Windows, macOS, ARM64 hardware and SCE-CC are open |
 | [Stream pane](Done/stream-pane/stream-pane.md) | Closed | 2026-12-23 | 2026-12-24 | DSHub plots and records 16 channels at 48 kHz with no loss; the check on the SCE-CC board (T12) is open |
 | [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
 | [Daughter windows draw when the main window is hidden](Done/daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
@@ -18,9 +18,17 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 ## Active specs
 
-- **DSHub in the terminal (Active):** a second application for the terminal, with the same backend and safety rules, few resources and easy use over SSH. P0 is done: the prototype needs 1.6 MB on disk, 4.1 MB of memory (DSHub 79.5 MB) and 4 % of one core (DSHub 8 %). P2 is done: `dshub-core` has all parts with no user interface, and DSHub works as before. P3, the frame of the TUI, is next.
+None.
 
 ## Done specs
+
+- **DSHub in the terminal (Closed):** `dshub-tui` is a second application for a terminal, with the same backend, Profiles and safety rules as DSHub. The parts with no user interface are now in `dshub-core`.
+  - The task with four plots of 10 min: 79.5 → 10.9 MB of memory, and 14 → 3 % of one core.
+  - Program size: 24 MB → 5.8 MB, one static file with no library and no graphics.
+  - A key over SSH with 200 ms and 128 kbit/s: up to 11.6 s in the first prototype → 0.26 s (median).
+  - Stream of 16 channels at 48 kHz for 10 min with a recording: 0 of 1.3 million packets lost.
+  - Each end of the program (key, signal, lost terminal) gives a complete recording.
+  - Open: a run on Windows, macOS and ARM64 hardware (blocked: it needs a workflow run after a push), a stream from a real SCE-CC, signatures for Windows and macOS, and the cause of one loss of 0.17 s in a run of 20 min.
 
 - **Stream pane (Closed):** a dockable pane receives the fast UDP stream of a datastream device, plots it by type and unit, shows each loss with its cause, and records the full data as raw or CSV.
   - Sample rate in DSHub: some tens of samples/s (register polling) → 48,000 samples/s on 16 channels.

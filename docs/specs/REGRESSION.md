@@ -33,6 +33,27 @@ python3 docs/specs/scripts/record_load.py $D 60 record target                  #
 
 For a change to the protocol code, also run the independent check with the simulator of the datastream library: `docs/specs/scripts/get_stream_boards.sh`, then `cargo test --locked --test stream -- --ignored`.
 
+## DSHub in the terminal (`crates/tui/`, `crates/core/`)
+
+`cargo test --locked --workspace` compares the screens and tests the rules for writes. The scripts use the real program in an isolated network on Linux. They send nothing to the network and use a temporary data folder. Only `--emulator`, `tui_load.py` and `tui_ssh.py` need the rig.
+
+```sh
+cargo build --locked --release -p dshub-tui
+cargo build --locked --release --example stream_device
+T=target/release/dshub-tui; S=docs/specs/tui/scripts
+unshare -rn sh -c "ip link set lo up; python3 crates/tui/tests/terminal.py $T"   # 15 s: keys, a write, each end during a recording
+python3 $S/tui_check.py $T                                   # 2 min: refused actions send nothing; each end; a terminal that does not read
+python3 $S/tui_check.py --emulator $T                        # 30 s, with the rig
+python3 $S/tui_terminals.py $T                               # 10 s: tmux and a Linux console
+```
+
+| Change | Also run | Limit |
+|---|---|---|
+| Views, main loop | `KEYS=5 SPAN=60 python3 $S/tui_load.py tui plot 60 15 $T 127.0.0.1 --profile "CNC Motor Controller"` (rig) | 5 % of one core, 20 MB, 30 KB/s |
+| `terminal.rs`, `input.rs` | `python3 $S/tui_ssh.py NAME 300 200 128 plot` (rig, 5 min; a shorter run is not reliable, because the output measures the link in the first 20 s) | 95 % of the first reactions ≤ 300 ms |
+| Stream view | `python3 $S/tui_stream.py $T target/release/examples/stream_device view busy end` | no missing frame |
+| Stream view, reception | `python3 $S/tui_stream.py $T target/release/examples/stream_device load 600` | no lost packet, 60 % of one core |
+
 ## Interface areas
 
 These smoke scenes need the rig. Run the scenes of each changed area with `bash tests/native-smoke.sh <scenes>`, and look at the screenshots.

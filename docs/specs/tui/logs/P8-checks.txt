@@ -1,0 +1,101 @@
+# Static program (x86_64), T3, T5 and T8. Test device:
+PASS dashboard (2.8 s)
+   40 Enter keys at one time: 1 packets
+PASS dashboard_held (6.1 s)
+PASS dashboard_refused (0.8 s)
+PASS dashboard_from_file (2.0 s)
+PASS write_without_control (1.2 s)
+PASS confirmed_write (1.2 s)
+PASS refused_write (1.2 s)
+PASS no_reply (6.0 s)
+PASS critical_command (1.2 s)
+   31.0 reads/s in 54 s, exit code 1, 1860 samples in the file
+   longest time between two samples 507 ms (500 ms wanted)
+PASS stopped_terminal (60.4 s)
+PASS command_starts_with_cancel (1.2 s)
+PASS read_only (1.5 s)
+PASS lost_connection (2.7 s)
+PASS paste (3.5 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.11 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 0.57 s, 46 samples in the file
+PASS end (8.8 s)
+PASS plot (5.3 s)
+    ✖ Recording stopped after 1808 samples: No space left on device (os error 28)
+PASS full_disk (13.4 s)
+# Emulator:
+PASS write_without_control (1.3 s)
+PASS confirmed_write (1.5 s)
+PASS critical_command (1.4 s)
+PASS command_starts_with_cancel (1.5 s)
+PASS read_only (1.6 s)
+PASS lost_connection (3.1 s)
+PASS paste (3.6 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.11 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 1.07 s, 62 samples in the file
+PASS end (9.3 s)
+PASS dashboard (3.2 s)
+PASS dashboard_from_file (1.3 s)
+PASS views (2.4 s)
+# Stream view:
+PASS view (10.8 s)
+PASS busy (7.8 s)
+   q, raw: exit code 0, UNSUBSCRIBE after 0.03 s, end after 0.16 s, 51106 frames in the file, 0 missing
+   q, csv: exit code 0, UNSUBSCRIBE after 0.03 s, end after 0.16 s, 50974 frames in the file, 0 missing
+   ctrl-c, raw: exit code 0, UNSUBSCRIBE after 0.03 s, end after 0.16 s, 51018 frames in the file, 0 missing
+   ctrl-c, csv: exit code 0, UNSUBSCRIBE after 0.03 s, end after 0.16 s, 50886 frames in the file, 0 missing
+   SIGTERM, raw: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.12 s, 49544 frames in the file, 0 missing
+   SIGTERM, csv: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.12 s, 49610 frames in the file, 0 missing
+   SIGINT, raw: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.10 s, 49676 frames in the file, 0 missing
+   SIGINT, csv: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.12 s, 49522 frames in the file, 0 missing
+   SIGHUP, raw: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.11 s, 49390 frames in the file, 0 missing
+   SIGHUP, csv: exit code 1, UNSUBSCRIBE after 0.00 s, end after 0.12 s, 49544 frames in the file, 0 missing
+   terminal gone, raw: exit code 1, UNSUBSCRIBE after 0.12 s, end after 0.26 s, 55330 frames in the file, 0 missing
+   terminal gone, csv: exit code 1, UNSUBSCRIBE after 0.09 s, end after 0.22 s, 53988 frames in the file, 0 missing
+PASS end (27.2 s)
+   time s | CPU % | memory MB | file MB | lost packets | computer: free MB
+        6 |  11.3 |      29.7 |      19 |            0 |    2449
+       12 |  12.6 |      42.4 |      38 |            0 |    2446
+       18 |  10.8 |      42.6 |      57 |            0 |    2485
+       24 |  10.8 |      43.0 |      76 |            0 |    2490
+       30 |   9.6 |      43.5 |      95 |            0 |    2497
+       36 |  10.1 |      43.8 |     114 |            0 |    2503
+       42 |   9.6 |      44.2 |     133 |            0 |    2517
+       48 |  10.7 |      44.6 |     152 |            0 |    2485
+       54 |  10.5 |      45.3 |     170 |            0 |    2511
+       60 |  10.4 |      45.5 |     189 |            0 |    2454
+   CPU 10.6 %, 130987 packets, 2881714 frames, lost 0 packets, missing 0 frames
+PASS load (62.0 s)
+# T11, empty root folder: test device, then emulator. The check dashboard_from_file needs a file that is not in this folder
+PASS dashboard (2.8 s)
+PASS confirmed_write (1.2 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.11 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 0.36 s, 32 samples in the file
+PASS end (8.8 s)
+PASS write_without_control (1.3 s)
+PASS confirmed_write (1.5 s)
+PASS critical_command (1.4 s)
+PASS command_starts_with_cancel (1.5 s)
+PASS read_only (1.6 s)
+PASS lost_connection (2.8 s)
+PASS paste (3.6 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.11 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 1.07 s, 62 samples in the file
+PASS end (9.4 s)
+PASS dashboard (3.4 s)
+PASS views (2.4 s)
