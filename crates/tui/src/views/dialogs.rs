@@ -75,7 +75,9 @@ Losses         lost: on the network. skipped: in the device
 
 Connect:
 S              Scan the network
-I              Type an address
+I              Go to the address box. Up in the first line also does this
+Tab            In the box: the next field. Enter connects
+Down, Esc      In the box: go back to the devices
 T              TCP or UDP
 X              Disconnect
 
@@ -89,7 +91,6 @@ pub fn keys(dialog: &Dialog) -> &'static str {
         Dialog::Help { .. } => "↑↓ Move  Esc Close",
         Dialog::Quit => "Enter Quit  Esc Cancel",
         Dialog::Control => "Enter Take Control  Esc Cancel",
-        Dialog::Address { .. } => "Enter Connect  Esc Cancel",
         Dialog::Profiles { .. } => "↑↓ Select  Enter Use  Esc Cancel",
         Dialog::Range { .. } => "Tab Next field  Enter Use  Esc Cancel",
         Dialog::Traces { .. } => "↑↓ Select  Space Hide  ←→ Scale  X Remove  +- Time  Enter Close",
@@ -157,20 +158,6 @@ pub fn draw(app: &App, dialog: &Dialog, theme: Theme, buf: &mut Buffer, area: Re
                 theme.plain(),
             );
             "Control".into()
-        }
-        Dialog::Address { field } => {
-            lines.push(vec![
-                Text("Address  ".into(), theme.plain()),
-                Part::Field(field, inner - 9, true),
-            ]);
-            lines.push(plain(String::new()));
-            let kind = if app.udp { "UDP" } else { "TCP" };
-            long(
-                &mut lines,
-                &format!("For example 10.0.0.21 or 10.0.0.21:2009. Transport: {kind}."),
-                theme.weak(),
-            );
-            "Connect to an address".into()
         }
         Dialog::Profiles { selected } => {
             let page = area.height.saturating_sub(6).max(1) as usize;

@@ -1,10 +1,11 @@
-//! The devices on the network and the recent devices.
-use super::{frame, Pen, Theme};
+//! The address box, the devices on the network and the recent devices.
+use super::{frame, glyph, Pen, Theme};
 use crate::{
+    address::Part,
     app::App,
     text::{clean, day, left},
 };
-use dshub_core::communicator::now_ms;
+use dshub_core::{communicator::now_ms, model::Role};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
@@ -13,16 +14,21 @@ use ratatui::{
 pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     let recent = &app.settings.recent;
     let below = (recent.len() as u16 + 3).clamp(4, 9);
-    let [top, bottom] =
-        Layout::vertical([Constraint::Min(4), Constraint::Length(below)]).areas(area);
+    let own = 3 + u16::from(app.address.error.is_some());
+    let [address, top, bottom] = Layout::vertical([
+        Constraint::Length(own),
+        Constraint::Min(4),
+        Constraint::Length(below),
+    ])
+    .areas(area);
+    address_box(app, theme, buf, address);
     let devices = &app.session.devices;
     let state = if app.session.scanning {
         "  Scan in progress".into()
     } else {
         format!("  {} found", devices.len())
     };
-    let kind = if app.udp { "UDP" } else { "TCP" };
-    let text = format!("Devices on the network{state}  Transport: {kind}");
+    let text = format!("Devices on the network{state}");
     let inner = frame(buf, top, &text, theme);
     let columns = |a: &str, b: &str, c: &str, d: &str, e: &str| {
         format!(
@@ -36,7 +42,7 @@ pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     };
     let selected = app.connect.selected;
     let row = |buf: &mut Buffer, area: Rect, row: usize, i: usize, text: &str| {
-        let (mark, style) = if i == selected {
+        let (mark, style) = if i == selected && !app.addressing() {
             ("▸", theme.selected())
         } else {
             (" ", theme.plain())
@@ -68,7 +74,7 @@ pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
         let text = if app.session.scanning {
             "  The scan needs some seconds."
         } else {
-            "  No device. s scans the network, i takes an address."
+            "  No device. S scans the network, I goes to the address."
         };
         Pen::line(buf, inner, 1).put(text, theme.plain());
     }
@@ -91,5 +97,52 @@ pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     }
     if recent.is_empty() {
         Pen::line(buf, inner, 1).put("  No recent device", theme.weak());
+    }
+}
+
+/// The IP address, the port and the transport.
+fn address_box(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
+    let form = &app.address;
+    let inner = frame(buf, area, "Connect to an address", theme);
+    let focus = |part| app.addressing() && form.focus == Some(part);
+    let mut pen = Pen::line(buf, inner, 0);
+    for (part, name, field, columns) in [
+        (Part::Host, "  IP address  ", &form.host, 24),
+        (Part::Port, "  Port  ", &form.port, 8),
+    ] {
+        pen.put(name, theme.plain());
+        let end = pen.x + columns;
+        // The usual port shows until the user types one.
+        let usual = app.session.endpoint(form.host.text().trim(), app.udp);
+        let usual = usual.map_or(if app.udp { 2011 } else { 2009 }, |e| e.1);
+        if field.text().is_empty() && part == Part::Port {
+            if focus(part) {
+                pen.put("▏", theme.role(Role::Accent));
+            }
+            pen.put(&usual.to_string(), theme.weak());
+        } else if focus(part) && form.replace && !field.text().is_empty() {
+            // The next text replaces the selected text.
+            let (text, _) = field.parts(columns as usize);
+            pen.put(&text, theme.selected());
+            pen.put("▏", theme.role(Role::Accent));
+        } else {
+            pen.field(field, columns as usize, focus(part), theme);
+        }
+        pen.x = end;
+    }
+    let kind = if app.udp {
+        "‹ UDP ›"
+    } else {
+        "‹ TCP ›"
+    };
+    let style = if focus(Part::Transport) {
+        theme.selected()
+    } else {
+        theme.strong()
+    };
+    pen.put("  Transport  ", theme.plain()).put(kind, style);
+    if let Some(e) = &form.error {
+        let text = format!("  {} {}", glyph(Role::Error), clean(e));
+        Pen::line(buf, inner, 1).put(&text, theme.role(Role::Error));
     }
 }

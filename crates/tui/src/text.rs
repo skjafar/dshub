@@ -190,6 +190,12 @@ impl Field {
         }
         true
     }
+    pub fn at_start(&self) -> bool {
+        self.cursor == 0
+    }
+    pub fn at_end(&self) -> bool {
+        self.cursor >= self.text.chars().count()
+    }
     /// The text before and after the cursor, the last part that fits.
     pub fn parts(&self, columns: usize) -> (String, String) {
         let at = self.at(self.cursor);

@@ -103,7 +103,7 @@ To use it over SSH, start it on the computer that can reach the device. The opti
 ssh -t user@computer ./dshub-tui 192.168.1.20
 ```
 
-With no address, the program shows the devices on the network. `dshub-tui --help` shows all options:
+With no address, the program shows the Connect view. Select a device from the network, or press `I` and enter an IP address and a port. `dshub-tui --help` shows all options:
 
 - `--read-only` refuses Control, writes and commands.
 - `--ascii` uses only plain characters. This is automatic in a Linux console.

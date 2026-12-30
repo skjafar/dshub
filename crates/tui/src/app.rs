@@ -3,6 +3,7 @@
 //! No single key writes a value or sends a command. Each needs a dialog or a
 //! selected button of a dashboard, and then Enter.
 use crate::{
+    address::{AddressBox, Ask, Part},
     args::Options,
     dash::{self, Move, Sheet},
     dialog::{Dialog, Focus},
@@ -175,6 +176,8 @@ pub struct App {
     sent_commands: BTreeMap<u16, (String, f64, OutcomeStatus)>,
     /// The address of the present connection attempt.
     target: Option<(String, bool)>,
+    /// The address box of the Connect view.
+    pub address: AddressBox,
     print: u64,
 }
 
@@ -216,6 +219,21 @@ impl App {
         }
         let mut session = Session::new();
         session.read_only = options.read_only;
+        // The box starts with the last address, and with the keys if there is
+        // nothing to select below it.
+        let mut address = AddressBox::default();
+        let mut udp = options.udp;
+        match settings.recent.first() {
+            Some(last) => {
+                udp |= last.udp;
+                if let Ok((host, port)) = session.endpoint(&last.address, last.udp) {
+                    let own = (udp == last.udp).then_some(port);
+                    let usual = session.endpoint(&host, udp).map(|e| e.1).ok();
+                    address.set(&host, own.filter(|p| Some(*p) != usual));
+                }
+            }
+            None => address.go(Some(Part::Host)),
+        }
         let plots = plot::checked(settings.plots.get(&profiles[profile].id));
         Ok(Self {
             // A test must not write in the data folder of the user.
@@ -242,7 +260,7 @@ impl App {
             dash: dash::State::default(),
             ascii: options.ascii,
             no_list: List::default(),
-            udp: options.udp,
+            udp,
             format: DisplayFormat::Native,
             inspector: None,
             dialog: None,
@@ -254,6 +272,7 @@ impl App {
             sent: BTreeMap::new(),
             sent_commands: BTreeMap::new(),
             target: None,
+            address,
             print: 0,
         })
     }
@@ -399,6 +418,10 @@ impl App {
                 self.lost = None;
                 self.udp = udp;
                 self.target = target;
+                let usual = self.session.endpoint(&host, udp).map(|e| e.1).ok();
+                self.address
+                    .set(&host, Some(port).filter(|p| Some(*p) != usual));
+                self.address.sent = true;
                 self.session.send(Action::Connect(host, port, udp));
             }
             Err(e) => self.session.toast(Role::Error, e),
@@ -494,7 +517,10 @@ impl App {
             self.settings.profile = Some(self.profile().id.clone());
             self.save();
         }
-        if self.view == View::Connect && self.dialog.is_none() {
+        // The user can type a different address at this time.
+        let typing = self.address.focus.is_some() && !self.address.sent;
+        if self.view == View::Connect && self.dialog.is_none() && !typing {
+            self.address.go(None);
             self.view = View::Registers;
         }
         if let Some(text) = self.session.exposure() {
@@ -1442,6 +1468,8 @@ impl App {
             if let Some(field) = dialog.field() {
                 field.paste(text);
             }
+        } else if self.addressing() {
+            self.address.paste(text);
         } else if self.list().finding {
             self.list().find.paste(text);
             self.update();
@@ -1475,6 +1503,8 @@ impl App {
         }
         if self.dialog.is_some() {
             self.dialog_key_press(key);
+        } else if self.addressing() {
+            self.address_key(key);
         } else if self.list().finding {
             self.find_key(key);
         } else if !control {
@@ -1520,7 +1550,33 @@ impl App {
             }
         }
     }
+    /// Whether the address box gets the keys.
+    pub fn addressing(&self) -> bool {
+        self.view == View::Connect && self.address.focus.is_some()
+    }
+    fn address_key(&mut self, key: KeyEvent) {
+        match self.address.key(key) {
+            Ask::Nothing => {}
+            Ask::Transport => self.udp = !self.udp,
+            Ask::Connect => match self.address.address() {
+                Ok(address) => {
+                    // A held Enter key does not start the connection again.
+                    let target = self.session.endpoint(&address, self.udp).ok();
+                    let target = target.map(|(host, port)| (format!("{host}:{port}"), self.udp));
+                    if self.session.busy && target == self.target {
+                        self.address.sent = true;
+                    } else {
+                        self.connect_to(&address, self.udp);
+                    }
+                }
+                Err(e) => self.address.error = Some(e),
+            },
+        }
+    }
     fn view_key(&mut self, key: KeyEvent) {
+        if self.view == View::Connect && key.code == KeyCode::Up && self.connect.selected == 0 {
+            return self.address.go(Some(Part::Host));
+        }
         if self.view == View::Plot && self.plot_key(key.code) {
             return;
         }
@@ -1555,7 +1611,12 @@ impl App {
             '?' => self.dialog = Some(Dialog::Help { top: 0 }),
             'q' => self.quit(),
             'c' => self.ask_control(),
-            'd' => self.view = View::Connect,
+            'd' => {
+                self.view = View::Connect;
+                // With nothing to select, the address box has the keys.
+                let empty = self.rows() == 0;
+                self.address.go(empty.then_some(Part::Host));
+            }
             'p' => {
                 self.dialog = Some(Dialog::Profiles {
                     selected: self.profile,
@@ -1607,11 +1668,7 @@ impl App {
         match c {
             't' => self.udp = !self.udp,
             's' => self.session.send(Action::Scan),
-            'i' => {
-                self.dialog = Some(Dialog::Address {
-                    field: Field::default(),
-                })
-            }
+            'i' => self.address.go(Some(Part::Host)),
             'x' if self.session.connection.is_some() || self.session.busy => {
                 self.lost = None;
                 self.session.send(Action::Disconnect);
@@ -1750,16 +1807,6 @@ impl App {
                     self.session.send(Action::Control);
                 }
                 !enter
-            }
-            Dialog::Address { field } => {
-                if enter && !field.text().trim().is_empty() {
-                    let address = field.text().trim().to_string();
-                    self.connect_to(&address, self.udp);
-                    false
-                } else {
-                    field.key(key);
-                    true
-                }
             }
             Dialog::Profiles { selected } => {
                 match key.code {

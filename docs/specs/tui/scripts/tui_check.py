@@ -689,6 +689,32 @@ def check_dashboard_from_file(device):
     return t
 
 
+def check_address(device):
+    """The address box of the Connect view, from the start with no address."""
+    host, _, port = device.address.partition(':')
+    t = Tui()
+    t.wait('Connect to an address')
+    t.wait('Space TCP/UDP')
+    # Letters are text here. An incorrect address sends nothing.
+    t.key(*'10.0.0.300', '\r')
+    t.wait('The address is not correct')
+    t.key('\x15', *host, '\t', *(port or '2009'), '\r')
+    t.wait('● Connected')
+    t.wait('JOG_DISTANCE')
+    t.wait('Monitoring only')
+    t.key('D')
+    t.wait('▸')
+    t.key('I')
+    t.wait('Space TCP/UDP')
+    # A connection never takes Control or writes.
+    assert device.changes() == [], device.changes()
+    t.key('\x1b')
+    t.wait('X Disconnect')
+    t.key('q')
+    assert t.gone() == 0
+    return t
+
+
 def check_views(device):
     """The normal functions with TCP and UDP, and a second client."""
     t = connect(device)

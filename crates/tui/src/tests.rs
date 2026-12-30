@@ -3,6 +3,7 @@
 //! The approved screens are in `src/screens/`. `UPDATE_SCREENS=1` writes them
 //! again: then look at each change.
 use crate::{
+    address::Part,
     app::{App, End, View},
     args::Options,
     dialog::{Dialog, Focus},
@@ -120,6 +121,7 @@ fn online(control: bool) -> (App, UnboundedReceiver<Action>) {
         &[10000, 10000, 8000, 5000, 5000, 4000],
     );
     app.view = View::Registers;
+    app.address.go(None);
     app.drain();
     app.session.toasts.clear();
     (app, rx)
@@ -439,7 +441,14 @@ fn scenes() -> Vec<(&'static str, App)> {
             used: 1_766_318_400_000.,
         });
     }
+    app.address.set("10.0.0.21", None);
+    app.address.go(None);
     out.push(("connect", app));
+
+    let mut app = still(offline(false));
+    type_text(&mut app, "10.0.0.300");
+    press(&mut app, KeyCode::Enter);
+    out.push(("address", app));
 
     let results = |app: &mut App| {
         for (address, status) in [
@@ -630,9 +639,6 @@ fn no_size_and_no_view_stops_the_program() {
         Some(Dialog::Help { top: 500 }),
         Some(Dialog::Quit),
         Some(Dialog::Control),
-        Some(Dialog::Address {
-            field: Default::default(),
-        }),
         Some(Dialog::Profiles { selected: 1 }),
         Some(Dialog::Traces { selected: 2 }),
         Some(Dialog::Range {
@@ -1174,6 +1180,125 @@ fn a_small_and_a_capital_letter_are_the_same_key() {
             assert_eq!(small, after(view, letter.to_ascii_uppercase()), "{letter}");
         }
     }
+}
+
+/// The address, the port and the transport that a connection starts with.
+fn connects(rx: &mut UnboundedReceiver<Action>) -> Vec<(String, u16, bool)> {
+    let of = |a| match a {
+        Action::Connect(host, port, udp) => Some((host, port, udp)),
+        _ => None,
+    };
+    std::iter::from_fn(|| rx.try_recv().ok())
+        .filter_map(of)
+        .collect()
+}
+
+#[test]
+fn the_connect_view_takes_an_address_and_a_port() {
+    // With no device to select, the box has the keys. Letters are text.
+    let (mut app, mut rx) = offline(false);
+    assert!(app.addressing());
+    assert!(text(&app).contains("2009"));
+    type_text(&mut app, "bench-1q");
+    assert!(app.end.is_none() && app.dialog.is_none());
+    press(&mut app, KeyCode::Backspace);
+    press(&mut app, KeyCode::Tab);
+    type_text(&mut app, "3000");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(connects(&mut rx), [("bench-1".into(), 3000, false)]);
+    // A held Enter key does not start it again.
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(connects(&mut rx), []);
+
+    // Each transport has its usual port.
+    let (mut app, mut rx) = offline(false);
+    type_text(&mut app, "10.0.0.7");
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Right);
+    press(&mut app, KeyCode::Char(' '));
+    assert!(text(&app).contains("UDP") && text(&app).contains("2011"));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(connects(&mut rx), [("10.0.0.7".into(), 2011, true)]);
+
+    // A paste with a port, and new text in place of the last address.
+    let (mut app, mut rx) = offline(false);
+    app.paste("192.168.1.20:4000\n");
+    assert_eq!(app.address.host.text(), "192.168.1.20");
+    assert_eq!(app.address.port.text(), "4000");
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('i'));
+    type_text(&mut app, "10.0.0.8:5000");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        connects(&mut rx),
+        [
+            ("192.168.1.20".into(), 4000, false),
+            ("10.0.0.8".into(), 5000, false)
+        ]
+    );
+}
+
+#[test]
+fn an_incorrect_address_sends_nothing() {
+    for (host, port, wanted) in [
+        ("", "", "Enter an IP address"),
+        ("10.0.0.300", "", "The address is not correct"),
+        ("10.0.0", "", "The address is not correct"),
+        ("10.0.0.1 x", "", "The address is not correct"),
+        ("10.0.0.1", "0", "The port must be a number from 1 to 65535"),
+        (
+            "10.0.0.1",
+            "65536",
+            "The port must be a number from 1 to 65535",
+        ),
+        (
+            "10.0.0.1",
+            "20a",
+            "The port must be a number from 1 to 65535",
+        ),
+    ] {
+        let (mut app, mut rx) = offline(false);
+        type_text(&mut app, host);
+        press(&mut app, KeyCode::Tab);
+        type_text(&mut app, port);
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(connects(&mut rx), [], "{host}:{port}");
+        assert!(text(&app).contains(wanted), "{}", text(&app));
+    }
+}
+
+#[test]
+fn the_address_box_and_the_list_give_the_keys_to_each_other() {
+    let (mut app, mut rx) = online(false);
+    // A start with an address: `D` goes to the list, because it has a device.
+    app.address.go(Some(Part::Host));
+    press(&mut app, KeyCode::Char('d'));
+    assert!(app.view == View::Connect && !app.addressing());
+    // Up on the first device, and Down back to it.
+    press(&mut app, KeyCode::Up);
+    assert!(app.addressing());
+    press(&mut app, KeyCode::Down);
+    assert!(!app.addressing());
+    // Enter on a device puts its address in the box.
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(connects(&mut rx), [("10.0.0.21".into(), 2009, false)]);
+    assert_eq!(app.address.host.text(), "10.0.0.21");
+    assert!(app.address.port.text().is_empty());
+
+    // The box starts with the last address and its own port.
+    let mut settings = Settings::default();
+    settings.recent.push(Recent {
+        address: "10.0.0.9:3000".into(),
+        udp: true,
+        name: None,
+        profile: None,
+        used: 0.,
+    });
+    let app = App::new(&Options::default(), vec![], settings, None).unwrap();
+    assert!(!app.addressing() && app.udp);
+    assert_eq!(app.address.host.text(), "10.0.0.9");
+    assert_eq!(app.address.port.text(), "3000");
 }
 
 /// The user must see each key that does something, at each size.

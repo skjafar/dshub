@@ -1,4 +1,5 @@
 //! `dshub-tui`: DSHub in a terminal.
+mod address;
 mod app;
 mod args;
 mod dash;

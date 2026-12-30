@@ -11,9 +11,6 @@ pub enum Dialog {
     /// Quit while a recording runs.
     Quit,
     Control,
-    Address {
-        field: Field,
-    },
     Profiles {
         selected: usize,
     },
@@ -103,7 +100,7 @@ impl Dialog {
     /// The text field that has the keys.
     pub fn field(&mut self) -> Option<&mut Field> {
         match self {
-            Self::Address { field } | Self::Write { field, .. } => Some(field),
+            Self::Write { field, .. } => Some(field),
             Self::Stream(start) => start.field(),
             Self::Range {
                 low, high, second, ..

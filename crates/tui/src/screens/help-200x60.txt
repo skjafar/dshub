@@ -53,8 +53,8 @@
 │                                                            ║                                                                            ║                              ││                            │
 │                                                            ║ Connect:                                                                   ║                              ││                            │
 │                                                            ║ S              Scan the network                                            ║                              ││                            │
-│                                                            ║ I              Type an address                                             ║                              ││                            │
-│                                                            ║ T              TCP or UDP                                                  ║                              ││                            │
+│                                                            ║ I              Go to the address box. Up in the first line also does this  ║                              ││                            │
+│                                                            ║ Tab            In the box: the next field. Enter connects                  ║                              ││                            │
 ╰────────────────────────────────────────────────────────────╚════════════════════════════════════════════════════════════════════════════╝──────────────────────────────╯╰────────────────────────────╯
 
  ↑↓ Move  Esc Close

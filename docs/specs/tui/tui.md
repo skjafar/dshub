@@ -891,3 +891,16 @@ The review of the commit found the first defect and named the second one as a ri
 - An `Enter` less than 20 ms after text is a part of a paste and does nothing. A person needs more time for the next key.
 
 `cargo test` has 320 passed and 0 failed. The correction of the paste also changes one line for Windows, which was not compiled again.
+
+### 10.10 Address box in the Connect view (2026-12-30)
+
+The user asked for fields for the IP address and the port in the Connect view. The dialog of the key `I` was easy to miss, so a box at the top of the view replaces it. It has the IP address, the port and the transport.
+
+- `I`, or `Up` in the first line of the list, goes to the box. `Down` or `Esc` goes back. If there is no device and no recent device, the box has the keys at the start.
+- In the box, letters are text and not shortcut keys. `Ctrl+C` ends the program.
+- The port shows the usual port of the transport or the port that the device reported, until the user types one. A pasted `address:port` goes into the two fields.
+- The box starts with the last address and its transport. New text replaces the old text of a field.
+- An incorrect address or port shows an error, and the program sends nothing. A held `Enter` starts one connection only.
+- When a connection comes while the user types a different address, the view does not change.
+
+Tests: three new tests in `crates/tui/src/tests.rs`, the approved screens `address-*`, and the check `address` of `tui_check.py` with the test device and the emulator (`logs/P10-address.txt`). `cargo test` has 323 passed and 0 failed.

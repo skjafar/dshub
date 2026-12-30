@@ -1,0 +1,64 @@
+# Test device, emulator, terminals, terminal.py, stream
+PASS write_without_control (1.2 s)
+PASS confirmed_write (1.2 s)
+PASS refused_write (1.2 s)
+PASS no_reply (6.1 s)
+PASS critical_command (1.3 s)
+PASS command_starts_with_cancel (1.3 s)
+PASS read_only (1.6 s)
+PASS lost_connection (2.6 s)
+PASS paste (4.4 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.11 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 0.92 s, 49 samples in the file
+PASS end (9.2 s)
+   31.0 reads/s in 54 s, exit code 1, 1860 samples in the file
+   longest time between two samples 509 ms (500 ms wanted)
+PASS stopped_terminal (60.4 s)
+PASS plot (5.3 s)
+    ✖ Recording stopped after 1808 samples: No space left on device (os error 28)
+PASS full_disk (13.4 s)
+PASS dashboard (2.8 s)
+   40 Enter keys at one time: 1 packets
+PASS dashboard_held (6.1 s)
+PASS dashboard_refused (0.9 s)
+PASS dashboard_from_file (2.0 s)
+PASS write_without_control (1.3 s)
+PASS confirmed_write (1.5 s)
+PASS critical_command (1.5 s)
+PASS command_starts_with_cancel (1.5 s)
+PASS read_only (1.6 s)
+PASS lost_connection (2.7 s)
+PASS paste (4.7 s)
+   q: exit code 0, 0.16 s, 31 samples in the file
+   ctrl-c: exit code 0, 0.16 s, 31 samples in the file
+   SIGTERM: exit code 1, 0.11 s, 31 samples in the file
+   SIGINT: exit code 1, 0.12 s, 31 samples in the file
+   SIGHUP: exit code 1, 0.11 s, 31 samples in the file
+   terminal gone: exit code 1, 0.56 s, 46 samples in the file
+PASS end (8.9 s)
+PASS dashboard (3.4 s)
+PASS dashboard_from_file (1.3 s)
+PASS views (2.4 s)
+   console: only plain characters; colours 2 3 6
+PASS console
+   tmux: frame, dashboard, F1, Esc, new size and end
+PASS tmux
+   Esc after 34 ms
+PASS keys (1.1 s)
+PASS write (1.6 s)
+   q: exit code 0, 0.10 s, 46 samples, file complete, device free
+   the window closes: exit code 1, 0.97 s, 77 samples, file complete, device free
+   SIGTERM: exit code 1, 0.02 s, 46 samples, file complete, device free
+   SIGINT: exit code 1, 0.02 s, 46 samples, file complete, device free
+   SIGHUP: exit code 1, 0.02 s, 46 samples, file complete, device free
+PASS end (10.2 s)
+PASS view (10.9 s)
+PASS busy (8.2 s)
+# Address box, after a correction of the check itself (it sent q together with Esc)
+PASS address (1.1 s)
+PASS address (1.3 s)
+# Workspace tests: 323 passed, 0 failed; clippy and format: no warning

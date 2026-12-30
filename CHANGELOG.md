@@ -1,6 +1,7 @@
 ## Unreleased
 
 - New program **`dshub-tui`**: DSHub in a terminal, for a computer with no desktop or for an SSH session. It connects to a device, shows and writes values, sends commands, plots, records, and shows the dashboards and the data stream. It uses the Profiles and the safety rules of DSHub.
+- The Connect view of `dshub-tui` has fields for the IP address, the port and the transport.
 - `dshub-tui` needs no libraries and no graphics on Linux. Each release has it as a separate download for Linux x86_64, Linux ARM64, Windows and macOS.
 - `dshub-tui` is tested on Linux with simulators. It is not tested yet on Windows, on macOS, on ARM64 hardware or with a stream from a real device.
 - **CAUTION: `E_STOP` and `EMERGENCY STOP` in `dshub-tui` are not a safety device.** They need the network, the computer and the terminal.

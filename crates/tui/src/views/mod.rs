@@ -421,6 +421,9 @@ fn key_lines(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     };
     let text = match &app.dialog {
         Some(dialog) => Some(dialogs::keys(dialog)),
+        None if app.addressing() => {
+            Some("Enter Connect  Tab ←→ Next field  Space TCP/UDP  ↓ Esc Devices  Ctrl+C Quit")
+        }
         None if finding => {
             Some("Type a part of the name  Enter Keep the filter  Esc Remove the filter")
         }
