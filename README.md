@@ -131,6 +131,8 @@ The last lines of the screen show the keys of each view, and `F1` shows all keys
 
 `dshub-tui` is tested on Linux. It compiles for Windows and macOS, but nobody has used it there yet.
 
+On a slow link, `dshub-tui` sends large changes in small parts, so that a key has a fast reaction. This operates only when the program runs on Linux or macOS. If you use SSH to a Windows computer over a slow link, a key can have a long delay.
+
 ## Without hardware
 
 ```sh

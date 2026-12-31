@@ -9,7 +9,7 @@ keys, writes a value, and ends the program in each possible way during a
 recording. The GitHub workflow uses it. On Windows the program always uses the
 data folder of the user, so there the script runs only on a build computer.
 """
-import os, re, signal, socket, struct, subprocess, sys, tempfile, threading, time
+import os, re, select, signal, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 WINDOWS = sys.platform == 'win32'
@@ -20,7 +20,7 @@ F1, ESC, DOWN = '\x1bOP', '\x1b', '\x1b[B'
 class Picture:
     """The cells of the screen. It obeys the sequences that move the cursor."""
     def __init__(self, reply):
-        self.reply, self.cells, self.x, self.y, self.rest = reply, {}, 0, 0, ''
+        self.reply, self.cells, self.x, self.y, self.rest, self.last = reply, {}, 0, 0, '', ' '
 
     def feed(self, text):
         text = self.rest + text
@@ -49,7 +49,10 @@ class Picture:
         elif c == '\b':
             self.x = max(0, self.x - 1)
         elif c >= ' ':
-            self.cells[self.x, self.y] = c
+            # A pseudo console sends no line end after a full line.
+            if self.x >= WIDTH:
+                self.x, self.y = 0, self.y + 1
+            self.cells[self.x, self.y] = self.last = c
             self.x += 1
 
     def sequence(self, p, kind):
@@ -70,7 +73,11 @@ class Picture:
         elif kind == 'D':
             self.x -= n
         elif kind == 'J':
-            self.cells = {}
+            after = lambda x, y: (y, x) >= (self.y, self.x)
+            self.cells = {} if numbers[0] >= 2 else {k: c for k, c in self.cells.items() if after(*k) == (numbers[0] == 1)}
+        elif kind == 'b':
+            for _ in range(n):
+                self.put(self.last)
         elif kind == 'K':
             self.erase(self.x, WIDTH)
         elif kind == 'X':
@@ -78,7 +85,7 @@ class Picture:
         elif kind == 'n' and p == '5':
             self.reply('\x1b[0n')
         elif kind == 'n' and p == '6':
-            self.reply(f'\x1b[{self.y + 1};{self.x + 1}R')
+            self.reply(f'\x1b[{self.y + 1};{min(self.x, WIDTH - 1) + 1}R')
         elif kind == 'c' and p in ('', '0'):
             self.reply('\x1b[?62c')
 
@@ -90,15 +97,25 @@ class Picture:
         return '\n'.join(''.join(self.cells.get((x, y), ' ') for x in range(WIDTH)).rstrip() for y in range(HEIGHT))
 
 
+# Starts the program, writes its exit code to a pipe, and stays. macOS closes
+# the terminal for all when the first process of the session ends.
+KEEPER = 'import os, signal, subprocess, sys; os.write(int(sys.argv[1]), b"%d" % subprocess.call(sys.argv[2:])); signal.pause()'
+
+
 class UnixTerminal:
-    def __init__(self, command, env):
+    def __init__(self, command, env, keep):
         import fcntl, pty, termios
         self.termios = termios
         self.master, self.slave = pty.openpty()
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack('HHHH', HEIGHT, WIDTH, 0, 0))
         self.before = termios.tcgetattr(self.slave)
+        self.code, end = os.pipe() if keep else (None, None)
+        if keep:
+            command = [sys.executable, '-c', KEEPER, str(end), *command]
         self.app = subprocess.Popen(command, stdin=self.slave, stdout=self.slave, stderr=self.slave, env=env, start_new_session=True,
-                                    preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+                                    pass_fds=[end] if keep else [], preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+        if keep:
+            os.close(end)
 
     def read(self):
         try:
@@ -115,19 +132,23 @@ class UnixTerminal:
         os.close(self.master)
 
     def wait(self, seconds):
-        return self.app.wait(seconds)
+        if self.code is None:
+            return self.app.wait(seconds)
+        if not select.select([self.code], [], [], seconds)[0]:
+            raise subprocess.TimeoutExpired('dshub-tui', seconds)
+        return int(os.read(self.code, 20) or b'-1')
 
     def check_normal(self):
         assert self.termios.tcgetattr(self.slave) == self.before, 'the settings of the terminal are different'
 
     def kill(self):
         if self.app.poll() is None:
-            self.app.kill()
+            os.killpg(self.app.pid, signal.SIGKILL)
             self.app.wait()
 
 
 class WindowsTerminal:
-    def __init__(self, command, _env):
+    def __init__(self, command, _env, _keep):
         import ctypes
         from ctypes import wintypes as w
         self.c = ctypes
@@ -258,11 +279,11 @@ class Device(threading.Thread):
 
 
 class Tui:
-    def __init__(self, *arguments):
+    def __init__(self, *arguments, keep=False):
         self.lock = threading.Lock()
         self.picture = Picture(self.reply)
         env = dict(os.environ, TERM='xterm-256color', XDG_DATA_HOME=FOLDER, HOME=FOLDER)
-        self.terminal = (WindowsTerminal if WINDOWS else UnixTerminal)([PROGRAM, *arguments], env)
+        self.terminal = (WindowsTerminal if WINDOWS else UnixTerminal)([PROGRAM, *arguments], env, keep)
         started.append(self.terminal)
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -304,16 +325,28 @@ def recordings():
     return set(base.glob('recordings/recording-*.csv'))
 
 
-def connect(device):
-    t = Tui(device.address, '--profile', 'CNC Motor Controller')
+def connect(device, keep=False):
+    t = Tui(device.address, '--profile', 'CNC Motor Controller', keep=keep)
     t.wait('Connected', 20)
     t.wait('JOG_DISTANCE')
     return t
 
 
+def check_reader(_):
+    """The screen reader of this script, with full lines as on Windows."""
+    lines = ['a' * WIDTH, 'b' * WIDTH, 'short', 'c' * WIDTH, 'end']
+    p = Picture(None)
+    p.feed('\x1b[H' + ''.join(x if len(x) == WIDTH else x + '\x1b[K\r\n' for x in lines))
+    assert p.show().rstrip().split('\n') == lines, p.show()
+    # The same lines with a place for each one, and then a part is erased.
+    p = Picture(None)
+    p.feed(''.join(f'\x1b[{y + 1};1H{x}' for y, x in enumerate(lines)) + '\x1b[3;3H\x1b[J' + 'x\x1b[2b')
+    assert p.show().rstrip().split('\n') == [*lines[:2], 'shxxx'], p.show()
+
+
 def check_keys(device):
     """The views, and the Esc key, which must act with no other key after it."""
-    t = connect(device)
+    t = connect(device, keep=True)
     for key, name in (('2', 'MOTOR_X_MAX_VEL'), ('4', 'E_STOP'), ('6', 'CNC · Operator'), ('7', 'Stream'), ('1', 'JOG_DISTANCE')):
         t.key(key)
         t.wait(name)
@@ -389,7 +422,7 @@ if __name__ == '__main__':
         sys.exit('On Windows this script uses the data folder of the user. Run it only on a build computer.')
     PROGRAM, started, failed = os.path.abspath(sys.argv[1]), [], 0
     with tempfile.TemporaryDirectory(prefix='dshub-tui-', ignore_cleanup_errors=True) as FOLDER:
-        for check in (check_keys, check_write, check_end):
+        for check in (check_reader, check_keys, check_write, check_end):
             begin = time.time()
             try:
                 check(Device())

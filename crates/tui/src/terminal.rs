@@ -494,6 +494,7 @@ mod tests {
 
     /// A key that changes the full screen must not make a queue for the next key.
     #[test]
+    #[cfg_attr(not(unix), ignore = "no paced output")]
     fn a_large_reaction_goes_out_in_parts_with_pauses() {
         let (mut s, rx) = screen(120, 40);
         s.clear = false;
@@ -674,6 +675,7 @@ mod tests {
     }
     /// R19: a key shows its reaction in 300 ms.
     #[test]
+    #[cfg_attr(not(unix), ignore = "no paced output")]
     fn a_key_has_a_fast_reaction_after_large_changes() {
         let mut failed = vec![];
         for (cells, data) in [(30, 40), (1500, 300), (4000, 100), (4000, 300)] {
@@ -689,6 +691,7 @@ mod tests {
 
     /// The first picture is large, so its reply does not give the delay.
     #[test]
+    #[cfg_attr(not(unix), ignore = "no paced output")]
     fn the_first_picture_comes_after_a_small_request() {
         let (mut s, rx) = screen(80, 24);
         s.picture(picture(s.area(), &"x".repeat(80)));
@@ -704,6 +707,7 @@ mod tests {
 
     /// One cell needs 1 byte, or more than 20 with a place and a colour.
     #[test]
+    #[cfg_attr(not(unix), ignore = "no paced output")]
     fn a_part_has_a_limit_in_bytes() {
         use ratatui::style::Color;
         let (mut s, rx) = screen(100, 40);
