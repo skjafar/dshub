@@ -1023,7 +1023,6 @@ fn control_can_be_released() {
     assert!(matches!(sent(&mut rx)[..], [Action::Control]));
 }
 
-/// R7: old values, and no write.
 /// Windows ends the program some seconds after its window closes. So a slow
 /// disk must not delay the device of the stream and the release of Control.
 #[test]
@@ -1082,6 +1081,7 @@ fn the_end_does_not_wait_for_the_file_of_a_stream_first() {
     assert!(left < Duration::from_millis(500), "{seen}");
 }
 
+/// R7: old values, and no write.
 #[test]
 fn a_lost_connection_closes_the_dialog_and_marks_the_values() {
     let (mut app, mut rx) = online(true);

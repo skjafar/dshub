@@ -91,19 +91,23 @@ A device sends its stream to one host at a time. If the pane shows a warning abo
 
 ## DSHub in a terminal
 
-`dshub-tui` is a second program for a computer with no desktop, or for an SSH session. It uses the same device communication, Profiles and safety rules as DSHub. It needs no OpenGL, X11, Wayland or fonts.
+`dshub-tui` is DSHub in a terminal, for a computer with no desktop or for an SSH session. Each DSHub package installs it together with `dshub`. It uses the same device communication, Profiles and safety rules as DSHub. It needs no OpenGL, X11, Wayland or fonts.
 
 **CAUTION: `E_STOP` and `EMERGENCY STOP` in `dshub-tui` are not a safety device.** They need the network, the computer and the terminal. A connection can be late or can stop.
 
 ```sh
-cargo run --locked --release -p dshub-tui -- 192.168.1.20 --profile "CNC Motor Controller"
+dshub-tui 192.168.1.20 --profile "CNC Motor Controller"
 ```
+
+From the repository, use `cargo run --locked --release -p dshub-tui --` in place of `dshub-tui`. In the macOS app bundle, the program is `DSHub.app/Contents/MacOS/dshub-tui`.
 
 To use it over SSH, start it on the computer that can reach the device. The option `-t` is necessary:
 
 ```sh
-ssh -t user@computer ./dshub-tui 192.168.1.20
+ssh -t user@computer dshub-tui 192.168.1.20
 ```
+
+A computer with no desktop does not need the full package. Download `dshub-tui-linux-x86_64.tar.gz` or `dshub-tui-linux-arm64.tar.gz` from the release. Each one has one static program that needs no libraries.
 
 With no address, the program shows the Connect view. Select a device from the network, or press `I` and enter an IP address and a port. `dshub-tui --help` shows all options:
 
@@ -133,7 +137,7 @@ The last lines of the screen show the keys of each view, and `F1` shows all keys
 - **Critical commands:** type the name of the device, and then press `Enter`.
 - **Recordings:** they go to the same folder as the recordings of DSHub.
 
-`dshub-tui` is tested on Linux. It compiles for Windows and macOS, but nobody has used it there yet.
+`dshub-tui` is tested on Linux. On Windows and macOS, only automatic tests have used it.
 
 On a slow link, `dshub-tui` sends large changes in small parts, so that a key has a fast reaction. This operates only when the program runs on Linux or macOS. If you use SSH to a Windows computer over a slow link, a key can have a long delay.
 
@@ -204,7 +208,7 @@ The former Tauri/React application was removed; its sources are kept at the `tau
 
 ## Distribution
 
-`./build.sh bin` builds the release binary; `./build.sh pkg` also creates a Debian package on Debian-compatible hosts. `./build.sh tui` builds `dshub-tui` for Linux as one static file (5.8 MB on x86_64). It needs the Rust target `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`. `build.bat bin` builds the Windows executable. The GitHub workflow builds and checks Linux, Windows and macOS; version tags publish native archives, a macOS app bundle and the Linux Debian package. They also publish `dshub-tui` as separate archives for Linux x86_64, Linux ARM64, Windows and macOS. Windows binaries are signed and the macOS bundle is signed and notarized when the certificates are configured as repository secrets.
+`./build.sh bin` builds the release binaries `dshub` and `dshub-tui`; `./build.sh pkg` also creates a Debian package on Debian-compatible hosts. `./build.sh tui` builds `dshub-tui` for Linux as one static file (5.8 MB on x86_64). It needs the Rust target `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`. `build.bat bin` builds the two Windows executables. The GitHub workflow builds and checks Linux, Windows and macOS; version tags publish native archives, a macOS app bundle and the Linux Debian package. Each package contains `dshub` and `dshub-tui`. For Linux computers with no desktop, they also publish the static `dshub-tui` for x86_64 and ARM64. Windows binaries are signed and the macOS bundle is signed and notarized when the certificates are configured as repository secrets.
 
 The AUR recipe under `aur-bin/` is published as [`dshub-bin`](https://aur.archlinux.org/packages/dshub-bin). For a new release, bump `pkgver`, run `updpkgsums` once the GitHub release exists, regenerate `.SRCINFO` with `makepkg --printsrcinfo`, and push both files to the AUR repository.
 

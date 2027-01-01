@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds DSHub.app from target/release/dshub and, when signing secrets are
+# Builds DSHub.app from target/release/dshub and dshub-tui and, when signing secrets are
 # set, signs it with a Developer ID, notarizes and staples it. Without
 # secrets the bundle is ad-hoc signed (Gatekeeper will still warn).
 #   MACOS_CERTIFICATE (base64 .p12), MACOS_CERTIFICATE_PASSWORD,
@@ -10,6 +10,7 @@ app=target/package/DSHub.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m755 target/release/dshub "$app/Contents/MacOS/dshub"
+install -m755 target/release/dshub-tui "$app/Contents/MacOS/dshub-tui"
 sed "s/VERSION/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 iconset=$(mktemp -d)/dshub.iconset
 mkdir -p "$iconset"
@@ -27,13 +28,17 @@ if [[ -n "${MACOS_CERTIFICATE:-}" ]]; then
     security import certificate.p12 -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
     security set-key-partition-list -S apple-tool:,apple: -s -k ci "$keychain"
     rm certificate.p12
-    codesign --force --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$app"
+    # The program inside the bundle first: the signature of the bundle covers it.
+    for code in "$app/Contents/MacOS/dshub-tui" "$app"; do
+        codesign --force --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$code"
+    done
     ditto -c -k --keepParent "$app" target/package/notarize.zip
     xcrun notarytool submit target/package/notarize.zip \
         --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
     xcrun stapler staple "$app"
     rm target/package/notarize.zip
 else
+    codesign --force --sign - "$app/Contents/MacOS/dshub-tui"
     codesign --force --sign - "$app"
 fi
 ditto -c -k --keepParent "$app" dshub-macos-app.zip

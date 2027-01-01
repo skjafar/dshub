@@ -931,7 +931,6 @@ This section replaces the lists of open items in sections 10.7 and 10.8.
 
 **Open items:**
 
-- A workflow run on Windows with the correction of the closed window (below).
 - The look of the screens in Windows Terminal and macOS Terminal.
 - Signatures for Windows and macOS. They need certificates.
 - The cause of the loss of 368 packets in one run of 20 min (section 10.6).
@@ -940,7 +939,7 @@ This section replaces the lists of open items in sections 10.7 and 10.8.
 
 | | Before | Now |
 |---|---|---|
-| The window closes on Windows | Windows ended the program at once (exit code 3221225786). The recording had no samples, and nothing released Control. | The program handles the close event and runs its normal end. **Not proven yet:** it needs a workflow run on Windows. |
+| The window closes on Windows | Windows ended the program at once (exit code 3221225786). The recording had no samples, and nothing released Control. | The program handles the close event and runs its normal end. Run 53127928547 (commit `d346870`) proves it on Windows: exit code 1, 46 samples, the file is complete, and Control is released with TCP and UDP. |
 | A stream recording on a slow disk, at the end of the program | The disconnect waited for the file: 1.5 s in the test, and at most 10 s. | The disconnect does not wait for the file. |
 
 - Windows gives approximately 5 s after the close event. The handler of `tokio` does not return, so the program has this time. `Ctrl+Break` and the signal `Ctrl+C` of another program use the same code.
@@ -950,3 +949,5 @@ This section replaces the lists of open items in sections 10.7 and 10.8.
 Tests: `the_end_does_not_wait_for_the_file_of_a_stream_first` failed before the change and passes now. `terminal.py` has the new check `control_ends`: it takes Control, closes the window, and looks for the release, with TCP and UDP. It passes on Linux. The screen `lost` now has a new time for each picture, because the old test could fail on a busy computer. `cargo test` has 339 passed and 0 failed (`logs/P11-window.txt`).
 
 **Limits:** Windows normally does not tell an interactive program about a log off or a shutdown, so a recording can then be incomplete. Windows can also cut the file of a stream if the disk needs more than approximately 5 s.
+
+**One installation (2027-01-01, by the user):** `dshub-tui` is a part of DSHub and not a separate tool. Each DSHub package (AUR, Debian, archives, macOS app bundle) contains both programs. The separate downloads for Windows and macOS are removed. The static files for Linux stay, for computers with no desktop.

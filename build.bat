@@ -20,5 +20,5 @@ if errorlevel 1 exit /b %errorlevel%
 cargo clippy --all-targets -- -D warnings
 exit /b %errorlevel%
 :build
-cargo build --release
+cargo build --release --workspace
 exit /b %errorlevel%

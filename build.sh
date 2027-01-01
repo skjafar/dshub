@@ -3,14 +3,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:-bin}" in
   dev) cargo run ;;
-  bin) cargo build --release ;;
+  bin) cargo build --release --workspace ;;
   run) ./target/release/dshub ;;
   test) cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings ;;
   pkg)
-    cargo build --release
+    cargo build --release --workspace
     stage="target/package/dshub"
     mkdir -p "$stage/DEBIAN" "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/128x128/apps" "$stage/usr/share/doc/dshub"
     install -m755 target/release/dshub "$stage/usr/bin/dshub"
+    install -m755 target/release/dshub-tui "$stage/usr/bin/dshub-tui"
     install -m644 packaging/dshub.desktop "$stage/usr/share/applications/dshub.desktop"
     install -m644 assets/icon.png "$stage/usr/share/icons/hicolor/128x128/apps/dshub.png"
     install -m644 LICENSE "$stage/usr/share/doc/dshub/copyright"

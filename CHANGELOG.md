@@ -8,10 +8,10 @@
 - DSHub shows "Connected" on TCP only after the first reply. If another client has the device, one message says so, and the attempt stops. After a network loss, DSHub connects again with longer delays.
 - A refused write or command shows its reason, for example "Refused: the device does not permit this value".
 - If a scan finds no device, DSHub and `dshub-tui` tell you that a firewall can be the cause. They can then query all addresses of one network. You select the network, and a message shows the risk first.
-- New program **`dshub-tui`**: DSHub in a terminal, for a computer with no desktop or for an SSH session. It connects to a device, shows and writes values, sends commands, plots, records, and shows the dashboards and the data stream. It uses the Profiles and the safety rules of DSHub.
+- New command **`dshub-tui`**: DSHub in a terminal, for a computer with no desktop or for an SSH session. Each DSHub package installs it together with `dshub`. It connects to a device, shows and writes values, sends commands, plots, records, and shows the dashboards and the data stream. It uses the Profiles and the safety rules of DSHub.
 - The Connect view of `dshub-tui` has fields for the IP address, the port and the transport.
-- `dshub-tui` needs no libraries and no graphics on Linux. Each release has it as a separate download for Linux x86_64, Linux ARM64, Windows and macOS.
-- `dshub-tui` is tested on Linux (x86_64 and ARM64), with simulators and with a stream from a real SCE-CC. It is not tested yet on Windows and macOS.
+- For Linux computers with no desktop, each release also has `dshub-tui` as one static file for x86_64 and ARM64. It needs no libraries and no graphics.
+- `dshub-tui` is tested on Linux (x86_64 and ARM64), with simulators and with a stream from a real SCE-CC. On Windows and macOS, only automatic tests have used it.
 - **CAUTION: `E_STOP` and `EMERGENCY STOP` in `dshub-tui` are not a safety device.** They need the network, the computer and the terminal.
 - The parts of DSHub with no user interface are now in the package `dshub-core`. DSHub works as before.
 
