@@ -3,7 +3,7 @@ members = ["crates/core", "crates/tui"]
 exclude = ["docs"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.95"
 license = "MIT"

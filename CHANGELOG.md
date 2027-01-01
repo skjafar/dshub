@@ -1,4 +1,4 @@
-## Unreleased
+## [0.5.1] - 2027-01-01 - DSHub in the terminal and datastream library 0.5
 
 - **CAUTION: DSHub now needs datastream library 0.5.0.0 or later in the device.** The default ports are now TCP 22009, UDP 22011 (data and discovery) and UDP 22012 (stream). A scan does not find a device with the old ports 2009 and 2011.
 - You can change the default ports in the Preferences, and in `dshub-tui` with the key `O` in the Connect view. If a connection on a default port fails, the message tells you what to do.
