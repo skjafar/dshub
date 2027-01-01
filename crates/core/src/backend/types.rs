@@ -19,6 +19,25 @@ pub struct DiscoveredDevice {
     pub claimed_ip: Option<String>,
 }
 
+// ── Control ──────────────────────────────────────────────────────────────────
+
+/// The result of a request to take or to release Control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlEvent {
+    Taken,
+    /// The device did not give Control: the status.
+    Refused(i16),
+    /// The device released the Control of `owner`. `now` is the owner after it.
+    Released {
+        owner: i32,
+        now: i32,
+    },
+    /// The device did not release Control: the status.
+    NoRelease(i16),
+    /// The present owner is not the one to release, so DSHub sent no release.
+    OwnerChanged(i32),
+}
+
 // ── Connection types ─────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -272,6 +291,45 @@ pub const SYS_CMD_RESET_FIRMWARE: u16 = 65002;
 pub const DS_DISCOVERY_MAGIC: u32 = 0xDEAD_BEEF;
 pub const DS_DISCOVERY_REQUEST: u8 = 0x01;
 pub const DS_DISCOVERY_RESPONSE: u8 = 0x02;
-pub const DISCOVERY_PORT: u16 = 2011;
-pub const DEFAULT_TCP_PORT: u16 = 2009;
-pub const DEFAULT_UDP_PORT: u16 = 2011;
+
+/// The ports that DSHub uses when no address gives one. The user can change
+/// them, for devices with other ports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ports {
+    pub tcp: u16,
+    /// Data and discovery.
+    pub udp: u16,
+    /// The sample stream.
+    pub stream: u16,
+}
+/// The default ports of datastream library 0.5.1.0.
+impl Default for Ports {
+    fn default() -> Self {
+        Self {
+            tcp: 22009,
+            udp: 22011,
+            stream: 22012,
+        }
+    }
+}
+impl Ports {
+    /// The port for the data.
+    pub fn data(&self, udp: bool) -> u16 {
+        if udp {
+            self.udp
+        } else {
+            self.tcp
+        }
+    }
+    /// Port 0 is not possible: the default port replaces it.
+    pub fn checked(self) -> Self {
+        let default = Self::default();
+        let or = |port, default| if port == 0 { default } else { port };
+        Self {
+            tcp: or(self.tcp, default.tcp),
+            udp: or(self.udp, default.udp),
+            stream: or(self.stream, default.stream),
+        }
+    }
+}

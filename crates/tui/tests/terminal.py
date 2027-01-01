@@ -272,7 +272,7 @@ class Device(threading.Thread):
             return struct.pack('<hHi', 1 if kind == 6 else kind, address, value)
         self.changes.append((kind, address, value))
         if kind == 5:
-            self.control = 1
+            self.control = 1 if value else 0        # as datastream library 0.5
             return struct.pack('<hHi', 5, address, 0)
         self.values[address] = value
         return struct.pack('<hHi', kind, address, value)
@@ -372,7 +372,7 @@ def check_write(device):
     t.wait('Take Control of')
     assert device.changes == [], device.changes
     t.key('\r')
-    t.wait('Control: this session')
+    t.wait('Control held')
     t.key('\r', '7500')
     assert len(device.changes) == 1, device.changes
     t.key('\r')

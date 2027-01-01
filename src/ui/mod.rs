@@ -24,7 +24,7 @@ use dshub_core::{profile_store, recording};
 use eframe::egui::{self, RichText};
 use egui_dock::{DockArea, DockState, NodeIndex};
 use serde::{Deserialize, Serialize};
-use session::{Action, ImportTarget, Session};
+use session::{Action, ImportTarget, Session, SCAN_HINT, SCAN_RISK};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PaneKind {
@@ -524,6 +524,8 @@ pub struct Desktop {
     settings_tab: u8,
     /// A discovered device double-clicked in the connection panel.
     pending_connect: Option<(String, bool)>,
+    /// The question before a query of all addresses: the selected network.
+    scan_network: Option<usize>,
     /// An imported Profile whose acting widgets do not all ask first, waiting
     /// for the user to choose how to add it; with the file's notes.
     pending_import: Option<(Profile, Vec<String>)>,
@@ -737,6 +739,7 @@ impl Desktop {
             load_error,
             settings_tab: 0,
             pending_connect: None,
+            scan_network: None,
             pending_import: None,
             applied_dark: None,
             applied_scale: None,
@@ -771,12 +774,14 @@ impl Desktop {
                 ctx.request_repaint_after_for(DATA_REPAINT, *viewport);
             }
         });
+        app.saved.preferences.ports = app.saved.preferences.ports.checked();
+        app.session.ports = app.saved.preferences.ports;
         app.session.send(Action::LogSettings(
             app.saved.preferences.log_settings.clone(),
         ));
         // The unit tests send no discovery broadcast.
         if app.saved.preferences.auto_scan && !cfg!(test) {
-            app.session.send(Action::Scan);
+            app.session.scan();
         }
         if app.saved.preferences.auto_connect {
             let p = &app.saved.preferences;
@@ -911,6 +916,8 @@ impl Desktop {
                     .inner_margin(egui::Margin::symmetric(10, 6)),
             )
             .show(ui, |ui| {
+                // The longest texts of the Control group need this width.
+                let one_row = ui.ctx().content_rect().width() >= 1340.;
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new("DSHub")
@@ -923,13 +930,9 @@ impl Desktop {
                     self.layout_menu(ui, &ctx);
                     ui.separator();
                     self.device_controls(ui);
-                    if self.session.connected() {
+                    if self.session.connected() && one_row {
                         ui.separator();
-                        controls::control_segment(ui, self.session.controlled());
-                        if controls::outcome_counts(ui, &self.session) {
-                            let ctx = ui.ctx().clone();
-                            self.open_pane(PaneKind::Log, &ctx);
-                        }
+                        self.control_group(ui);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
@@ -963,6 +966,9 @@ impl Desktop {
                         self.profile_controls(ui);
                     });
                 });
+                if self.session.connected() && !one_row {
+                    ui.horizontal(|ui| self.control_group(ui));
+                }
             });
         egui::Panel::bottom("status")
             .frame(
@@ -1037,8 +1043,8 @@ impl Desktop {
             }
         });
     }
-    /// The device chip (state at a glance; opens the connection panel), plus
-    /// the one action the current state calls for.
+    /// The device chip (state at a glance; opens the connection panel), and the
+    /// button that connects or disconnects.
     fn device_controls(&mut self, ui: &mut egui::Ui) {
         let popup = ui.make_persistent_id("connection-panel");
         let chip = ui
@@ -1064,13 +1070,6 @@ impl Desktop {
             {
                 self.session.send(Action::Disconnect);
             }
-        } else if self.session.connected() && !self.session.controlled() {
-            if controls::primary_button(ui, "Take control")
-                .on_hover_text("Claim permission to write values and send commands")
-                .clicked()
-            {
-                self.session.send(Action::Control);
-            }
         } else if self.session.connection.is_none()
             && controls::primary_button(ui, "Connect").clicked()
         {
@@ -1087,6 +1086,46 @@ impl Desktop {
                 .clicked()
         {
             self.session.send(Action::Disconnect);
+        }
+    }
+    /// Who has Control, the buttons that change it, and the results of writes
+    /// that need attention.
+    fn control_group(&mut self, ui: &mut egui::Ui) {
+        controls::control_segment(ui, &self.session);
+        self.control_buttons(ui);
+        if controls::outcome_counts(ui, &self.session) {
+            let ctx = ui.ctx().clone();
+            self.open_pane(PaneKind::Log, &ctx);
+        }
+    }
+    /// "Take control", and "Release control" while an interface has it.
+    fn control_buttons(&mut self, ui: &mut egui::Ui) {
+        if !self.session.controlled()
+            && !self.session.busy
+            && controls::primary_button(ui, "Take control")
+                .on_hover_text(if self.session.shares_control() {
+                    "Claim permission to write values and send commands. The device gives \
+                     Control to all its UDP clients together."
+                } else {
+                    "Claim permission to write values and send commands"
+                })
+                .clicked()
+        {
+            self.session.send(Action::Control);
+        }
+        let owner = self.session.control_owner();
+        if owner == 0 {
+            return;
+        }
+        let hover = if self.session.controlled() {
+            "Give up the permission to write values and send commands".to_string()
+        } else {
+            let name = session::control_interface_name(owner);
+            format!("Now {name} has Control. DSHub asks before it releases it.")
+        };
+        let button = ui.button("Release control").on_hover_text(hover);
+        if button.clicked() {
+            self.session.release_control();
         }
     }
     /// Asks before a Profile chosen while connected takes effect.
@@ -1220,11 +1259,17 @@ impl Desktop {
                     .hint_text("IP or IP:port")
                     .desired_width(190.),
             );
-            controls::segmented(
-                ui,
-                &mut self.saved.preferences.udp,
-                &[(false, "TCP"), (true, "UDP")],
-            );
+            let p = &mut self.saved.preferences;
+            let before = p.udp;
+            controls::segmented(ui, &mut p.udp, &[(false, "TCP"), (true, "UDP")]);
+            if p.udp != before {
+                // The other transport of a discovered device has its own port.
+                let s = &self.session;
+                let mut devices = s.devices.iter();
+                if let Some(d) = devices.find(|d| s.stored_address(d, before) == p.last_ip) {
+                    p.last_ip = s.stored_address(d, p.udp);
+                }
+            }
             let enter = address.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if (ui
                 .add_enabled(!self.session.busy, controls::primary(ui, "Connect"))
@@ -1320,7 +1365,7 @@ impl Desktop {
                     )
                     .clicked()
                 {
-                    self.session.send(Action::Scan);
+                    self.session.scan();
                 }
             });
         });
@@ -1328,11 +1373,14 @@ impl Desktop {
             ui.label(
                 RichText::new(if self.session.scanning {
                     "Listening for replies…"
+                } else if self.session.unanswered.is_some() {
+                    SCAN_HINT
                 } else {
                     "No devices found yet. Scan, or enter an address above."
                 })
                 .color(palette.text_weak),
             );
+            self.scan_question(ui);
             return close;
         }
         let profile = &self.saved.profiles[self.profile_index()];
@@ -1376,14 +1424,14 @@ impl Desktop {
                     ui.monospace(format!("0x{:04X}", device.firmware_version));
                     ui.end_row();
                     if row.clicked() || row.double_clicked() {
-                        self.saved.preferences.last_ip = device.ip_address.clone();
+                        let p = &mut self.saved.preferences;
+                        p.last_ip = self.session.stored_address(device, p.udp);
                     }
                     if row.double_clicked() {
-                        let address = device.ip_address.clone();
-                        let udp = self.saved.preferences.udp;
+                        let p = &self.saved.preferences;
                         // Borrow ends before connecting.
                         close = true;
-                        self.pending_connect = Some((address, udp));
+                        self.pending_connect = Some((p.last_ip.clone(), p.udp));
                     }
                 }
             });
@@ -1391,6 +1439,45 @@ impl Desktop {
             self.session.connect_to(&address, udp);
         }
         close
+    }
+    /// After a scan with no reply: the offer to query all addresses of one
+    /// network, and the question with the risk.
+    fn scan_question(&mut self, ui: &mut egui::Ui) {
+        let networks = match &self.session.unanswered {
+            Some(networks) if !networks.is_empty() => networks.clone(),
+            _ => {
+                self.scan_network = None;
+                return;
+            }
+        };
+        ui.add_space(4.);
+        let Some(selected) = &mut self.scan_network else {
+            ui.label("Enter the address above, or query all addresses of a network.");
+            if ui.button("Query all addresses…").clicked() {
+                self.scan_network = Some(0);
+            }
+            return;
+        };
+        *selected = (*selected).min(networks.len() - 1);
+        for (i, network) in networks.iter().enumerate() {
+            ui.radio_value(selected, i, network.to_string());
+        }
+        let network = networks[*selected].clone();
+        ui.horizontal_top(|ui| {
+            let warn = colors::role(ui, Role::Warn);
+            ui.label(RichText::new(icons::WARNING).color(warn));
+            ui.add(egui::Label::new(RichText::new(SCAN_RISK).color(warn)).wrap());
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Cancel").clicked() {
+                self.scan_network = None;
+            }
+            let text = format!("Query {} addresses", network.hosts().len());
+            if ui.button(text).clicked() {
+                self.scan_network = None;
+                self.session.scan_network(network);
+            }
+        });
     }
     fn profile_controls(&mut self, ui: &mut egui::Ui) {
         let index = self.profile_index();
@@ -1701,6 +1788,30 @@ impl Desktop {
                         }),
                 );
                 ui.end_row();
+                ui.label("Default ports").on_hover_text(
+                    "DSHub uses these ports for the scan, for an address with no port and for \
+                     an empty stream address. Change them if your devices have other ports.",
+                );
+                ui.horizontal(|ui| {
+                    for (name, port, use_of) in [
+                        ("TCP", &mut p.ports.tcp, "Data over TCP"),
+                        ("UDP", &mut p.ports.udp, "Data over UDP, and the scan"),
+                        ("Stream", &mut p.ports.stream, "The sample stream, over UDP"),
+                    ] {
+                        ui.label(name);
+                        ui.add(egui::DragValue::new(port).range(1..=u16::MAX))
+                            .on_hover_text(use_of);
+                    }
+                    let default = crate::types::Ports::default();
+                    if ui
+                        .add_enabled(p.ports != default, egui::Button::new("Reset"))
+                        .on_hover_text("Use the default ports of the datastream library")
+                        .clicked()
+                    {
+                        p.ports = default;
+                    }
+                });
+                ui.end_row();
             }),
             2 => grid(ui, "prefs-data", &mut |ui| {
                 ui.label("Widget sampling time");
@@ -1782,6 +1893,7 @@ impl Desktop {
             }),
         }
         // Every setting applies as soon as it changes.
+        self.session.ports = p.ports;
         if p.log_settings != before {
             self.session
                 .send(Action::LogSettings(p.log_settings.clone()));
@@ -2823,6 +2935,27 @@ impl App {
         Self::lock(&desktop).shared = Some(std::sync::Arc::downgrade(&desktop));
         Self { desktop }
     }
+    /// SIGTERM ends the program as before, but it releases Control first. A
+    /// hidden window gets no frame, so this does not need one.
+    #[cfg(unix)]
+    pub fn release_on_sigterm(&self) {
+        use tokio::signal::unix::{signal, SignalKind};
+        let desktop = Self::lock(&self.desktop);
+        let app = desktop.session.app.clone();
+        desktop.session._runtime.spawn(async move {
+            let Ok(mut terminate) = signal(SignalKind::terminate()) else {
+                return;
+            };
+            terminate.recv().await;
+            let _ = crate::commands::disconnect_device(app.state()).await;
+            // SAFETY: both calls take only constants. The default action ends
+            // the process, so its parent sees the usual reason.
+            unsafe {
+                libc::signal(libc::SIGTERM, libc::SIG_DFL);
+                libc::raise(libc::SIGTERM);
+            }
+        });
+    }
     fn lock(desktop: &std::sync::Mutex<Desktop>) -> std::sync::MutexGuard<'_, Desktop> {
         desktop.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -2842,7 +2975,9 @@ impl eframe::App for App {
         Self::lock(&self.desktop).save(storage);
     }
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        Self::lock(&self.desktop).session.stream.close();
+        let mut desktop = Self::lock(&self.desktop);
+        desktop.session.stream.close();
+        desktop.session.close();
     }
     fn auto_save_interval(&self) -> std::time::Duration {
         Self::lock(&self.desktop).auto_save_interval()
@@ -2906,7 +3041,7 @@ fn device_strip(ui: &mut egui::Ui, session: &session::Session) -> bool {
             .on_hover_text("The connection is shared with the main window");
         if session.connected() {
             ui.separator();
-            controls::control_segment(ui, session.controlled());
+            controls::control_segment(ui, session);
             clicked = controls::outcome_counts(ui, session);
         }
     });

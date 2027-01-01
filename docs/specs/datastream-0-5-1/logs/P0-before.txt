@@ -1,0 +1,83 @@
+=== scan
+  devices found: 0
+  connect, no port: log: TCP connect failed: Connection refused (os error 111)
+  connect, no port: toast: TCP connect failed: Connection refused (os error 111)
+--- device
+=== refused
+  a: log: Connected via TCP to 10.9.0.1:22009
+  a: DSHub shows Control held = true
+  a: DSHub shows Control held = false
+  a: log: Take Control acknowledged (control_state=1)
+  a: log: Control was taken by no interface. Writes and commands are disabled until you take it back.
+  a: toast: Control was taken by no interface. Writes and commands are disabled until you take it back.
+--- device
+      1 TCP client left, owner=0
+      1 type5 value=1 from=1 owner=0
+=== tcp
+  a: log: Connected via TCP to 10.9.0.1:22009
+  a: DSHub shows Control held = true
+  a: log: Take Control acknowledged (control_state=1)
+  a, value refused: DSHub shows Control held = true
+  a, value refused: log: Write to register 10 (0x000A) refused by the device: status=-10 (UNKNOWN)
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: log: Reconnecting to 10.9.0.1:22009…
+  b, second client: log: Connection restored. Take Control again before writing or sending commands.
+  b, second client: log: Connected via TCP to 10.9.0.1:22009
+  b, second client: log: TCP read error: Connection reset by peer (os error 104)
+  b, second client: toast: Connection restored. Take Control again before writing or sending commands.
+  b: 'connected' 10 times in 10 s
+  a, released by UDP: DSHub shows Control held = true
+  a, released by UDP: DSHub shows Control held = false
+  a, released by UDP: log: Control was taken by no interface. Writes and commands are disabled until you take it back.
+  a, released by UDP: toast: Control was taken by no interface. Writes and commands are disabled until you take it back.
+--- device
+     10 second client refused
+      1 TCP client left, owner=0
+      1 type5 value=0 from=2 owner=0
+      1 type5 value=1 from=1 owner=1
+      1 write from=1 owner=1 status=-10
+=== udp
+  a: log: Connected via UDP to 10.9.0.1:22011
+  a: DSHub shows Control held = true
+  a: log: Take Control acknowledged (control_state=2)
+  b, never took Control: DSHub shows Control held = true
+  b, never took Control: log: Connected via UDP to 10.9.0.1:22011
+  b, after a left: DSHub shows Control held = true
+--- device
+      1 type5 value=2 from=2 owner=2
+=== name
+UNKNOWN
+--- device

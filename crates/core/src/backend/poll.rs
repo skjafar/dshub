@@ -19,7 +19,9 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::commands::AppState;
-use crate::communicator::{emit_log, make_read_packet, DeviceRequest, InFlight, Origin};
+use crate::communicator::{
+    emit_log, make_read_packet, ControlStep, DeviceRequest, InFlight, Origin,
+};
 use crate::types::{
     LogCategory, LogLevel, CMD_READ_PARAMETER, CMD_READ_REGISTER, CMD_READ_SYS_REG,
 };
@@ -218,6 +220,7 @@ fn spawn_address_poll_task(
                 name: Some(name.clone()),
                 origin: Origin::Poll,
                 in_flight: Some(in_flight),
+                control: ControlStep::None,
             };
             if tx.send(req).await.is_err() {
                 break; // communicator gone — exit silently

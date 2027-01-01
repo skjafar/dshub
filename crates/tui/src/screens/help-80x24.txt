@@ -1,4 +1,4 @@
- DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only  CNC Motor C…
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◇ Control: nobody  CNC Motor …
   1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
 ╭╔ Help ══════════════════════════════════════════════════════════════════════╗╮
 │║ 1 to 8         Registers, Parameters, System, Commands, Plot, Dashboard,   ║│
@@ -6,7 +6,7 @@
 │║ Tab            The next view                                               ║│
 │║ D              Devices and connections                                     ║│
 │║ P              Select a Profile                                            ║│
-│║ C              Take Control (it asks first)                                ║│
+│║ C              Take or release Control (it asks first)                     ║│
 │║ Esc            Clear: remove the filter, or remove a message               ║│
 │║ R              Start or stop a recording                                   ║│
 │║ Q, Ctrl+C      Quit                                                        ║│

@@ -219,6 +219,7 @@ impl App {
         }
         let mut session = Session::new();
         session.read_only = options.read_only;
+        session.ports = settings.ports;
         // The box starts with the last address, and with the keys if there is
         // nothing to select below it.
         let mut address = AddressBox::default();
@@ -373,14 +374,6 @@ impl App {
         let ip = || self.session.connection.as_ref().map(|c| c.ip.clone());
         name.or_else(ip).unwrap_or_default()
     }
-    /// The device accepted a TCP connection and ended it before the first
-    /// reading. A device has one TCP client at a time.
-    pub fn refused(&self) -> bool {
-        let c = self.session.connection.as_ref();
-        self.lost.is_some()
-            && self.seen.is_empty()
-            && c.is_some_and(|c| c.interface_type == InterfaceType::Tcp)
-    }
     /// The state of a reading in words, as DSHub shows it. `None` is good.
     pub fn trouble(&self, key: Key, polled: bool) -> Option<(Role, &'static str)> {
         let limit = (self.settings.poll_ms * 3).max(2000) as f64;
@@ -533,10 +526,10 @@ impl App {
         let mut news = vec![];
         let changed = |known: &(String, f64, OutcomeStatus), now: Option<&WriteOutcome>| {
             now.filter(|o| o.sent_at >= known.1 && o.status != known.2)
-                .map(|o| o.status)
+                .map(|o| (o.status, o.label()))
         };
         for (key, known) in &mut self.sent {
-            if let Some(status) = changed(known, self.session.writes.get(key)) {
+            if let Some((status, label)) = changed(known, self.session.writes.get(key)) {
                 known.2 = status;
                 news.push(match status {
                     OutcomeStatus::Confirmed => (
@@ -544,8 +537,8 @@ impl App {
                         format!("{}: the device confirmed the write", known.0),
                     ),
                     OutcomeStatus::Refused => (
-                        Role::Error,
-                        format!("{}: the device refused the write", known.0),
+                        Role::Error, // A narrow terminal must show the reason.
+                        format!("{label}. {}", known.0),
                     ),
                     OutcomeStatus::Unknown => (
                         Role::Warn,
@@ -559,7 +552,7 @@ impl App {
             }
         }
         for (code, known) in &mut self.sent_commands {
-            if let Some(status) = changed(known, self.session.commands.get(code)) {
+            if let Some((status, _)) = changed(known, self.session.commands.get(code)) {
                 known.2 = status;
                 // The session itself reports a reply.
                 if status == OutcomeStatus::Unknown {
@@ -583,11 +576,13 @@ impl App {
         let s = &self.session;
         if let Some(c) = &s.connection {
             (&c.ip, c.port, c.connected, c.reconnecting, c.control_state).hash(&mut h);
+            self.session.client_limit.hash(&mut h);
             self.lost
                 .map(|t| ((now_ms() - t) / 1000.) as u64)
                 .hash(&mut h);
         }
         (s.busy, s.scanning, s.devices.len(), s.recording.is_some()).hash(&mut h);
+        s.unanswered.is_some().hash(&mut h);
         for t in &s.toasts {
             (&t.text, t.count).hash(&mut h);
         }
@@ -1324,7 +1319,7 @@ impl App {
     }
     pub fn stream_address(&self, start: &Start) -> Result<std::net::SocketAddr, String> {
         let device = self.session.connection.as_ref().map(|c| c.ip.as_str());
-        stream_view::address(start.address.text(), device)
+        stream_view::address(start.address.text(), device, self.session.ports.stream)
     }
     fn describe(&mut self, start: &mut Start) {
         match self.stream_address(start) {
@@ -1667,7 +1662,24 @@ impl App {
     fn connect_key(&mut self, c: char) {
         match c {
             't' => self.udp = !self.udp,
-            's' => self.session.send(Action::Scan),
+            's' => self.session.scan(),
+            'a' => {
+                let networks = self.session.unanswered.clone().unwrap_or_default();
+                if !networks.is_empty() {
+                    self.dialog = Some(Dialog::Scan {
+                        networks,
+                        selected: 0,
+                    });
+                }
+            }
+            'o' => {
+                let p = self.settings.ports;
+                self.dialog = Some(Dialog::Ports {
+                    fields: [p.tcp, p.udp, p.stream].map(|port| Field::new(&port.to_string())),
+                    selected: 0,
+                    error: None,
+                })
+            }
             'i' => self.address.go(Some(Part::Host)),
             'x' if self.session.connection.is_some() || self.session.busy => {
                 self.lost = None;
@@ -1717,14 +1729,16 @@ impl App {
         }
     }
     fn ask_control(&mut self) {
-        if self.session.controlled() {
-            self.session
-                .toast(Role::Info, "This session already has Control");
-            return;
-        }
         match self.blocked() {
             Some(text) if !text.starts_with("Take") => self.session.toast(Role::Warn, text),
-            _ => self.dialog = Some(Dialog::Control),
+            _ => {
+                let own = self.session.controlled();
+                self.dialog = Some(Dialog::Control {
+                    owner: self.session.control_owner(),
+                    own,
+                    release: own,
+                });
+            }
         }
     }
     fn enter(&mut self) {
@@ -1802,9 +1816,16 @@ impl App {
                 }
                 !enter
             }
-            Dialog::Control => {
-                if enter {
-                    self.session.send(Action::Control);
+            Dialog::Control {
+                owner,
+                own,
+                release,
+            } => {
+                match key.code {
+                    KeyCode::Up | KeyCode::Down if !*own && *owner != 0 => *release = !*release,
+                    KeyCode::Enter if *release => self.session.send(Action::Release(*owner)),
+                    KeyCode::Enter => self.session.send(Action::Control),
+                    _ => {}
                 }
                 !enter
             }
@@ -1819,6 +1840,40 @@ impl App {
                     self.use_profile(i);
                 }
                 !enter
+            }
+            Dialog::Scan { networks, selected } => {
+                match key.code {
+                    KeyCode::Up => *selected = selected.saturating_sub(1),
+                    KeyCode::Down => *selected = (*selected + 1).min(networks.len() - 1),
+                    KeyCode::Enter => self.session.scan_network(networks[*selected].clone()),
+                    _ => {}
+                }
+                !enter
+            }
+            Dialog::Ports {
+                fields,
+                selected,
+                error,
+            } => {
+                match key.code {
+                    KeyCode::Enter => match ports(fields) {
+                        Ok(ports) => {
+                            self.settings.ports = ports;
+                            self.session.ports = ports;
+                            self.save();
+                            return;
+                        }
+                        Err(e) => *error = Some(e),
+                    },
+                    KeyCode::Tab | KeyCode::Down => *selected = (*selected + 1) % 3,
+                    KeyCode::BackTab | KeyCode::Up => *selected = (*selected + 2) % 3,
+                    _ => {
+                        if fields[*selected].key(key) {
+                            *error = None;
+                        }
+                    }
+                }
+                true
             }
             Dialog::Range {
                 low,
@@ -2101,8 +2156,8 @@ impl App {
         Ok(())
     }
 
-    /// Completes the recordings and disconnects. It waits at most 1.5 s for the
-    /// device, and 10 s for the file of a stream.
+    /// Completes the recordings, releases Control and disconnects. It waits at
+    /// most 0.25 s for the device, and 10 s for the file of a stream.
     pub fn close(&mut self) {
         // The device of the stream first: it sends until it knows.
         self.stream.close();
@@ -2113,23 +2168,7 @@ impl App {
         if self.session.recording.is_some() {
             self.session.toggle_recording();
         }
-        if self.session.connection.is_none() && !self.session.busy {
-            return;
-        }
-        self.session.app.drain();
-        self.session.send(Action::Disconnect);
-        let end = std::time::Instant::now() + Duration::from_millis(1500);
-        while std::time::Instant::now() < end {
-            let events = self.session.app.drain();
-            let ended = |e: &dshub_core::runtime::Event| {
-                matches!(e, dshub_core::runtime::Event::Disconnected)
-            };
-            if events.iter().any(ended) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        log::warn!("The connection did not end in 1.5 s");
+        self.session.close();
     }
 }
 
@@ -2162,4 +2201,22 @@ pub fn value_name(e: &Entry, raw: i32, meta: Option<&Metadata>) -> Option<String
 pub fn short_name(name: &str) -> &str {
     let end = name.find(" — ").or_else(|| name.find(" - "));
     name[..end.unwrap_or(name.len())].trim()
+}
+
+/// The default ports from the fields of the dialog.
+fn ports(fields: &[Field; 3]) -> Result<Ports, String> {
+    let d = Ports::default();
+    let read = |i: usize, default: u16| {
+        let text = fields[i].text().trim();
+        if text.is_empty() {
+            return Ok(default);
+        }
+        let port = text.parse().ok().filter(|p| *p != 0);
+        port.ok_or("Type a port from 1 to 65535")
+    };
+    Ok(Ports {
+        tcp: read(0, d.tcp)?,
+        udp: read(1, d.udp)?,
+        stream: read(2, d.stream)?,
+    })
 }

@@ -6,6 +6,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
+| [Adapt DSHub to datastream library 0.5.1.0](datastream-0-5-1/datastream-0-5-1.md) | Closed | 2026-12-29 | 2027-01-01 | DSHub works with the new ports and the Control rules of library 0.5; the details of the stream test on an SCE-CC are not recorded |
 | [DSHub in the terminal (`dshub-tui`)](tui/tui.md) | Closed | 2026-12-26 | 2026-12-30 | `dshub-tui` monitors and controls a device over SSH with 11 MB of memory (DSHub 79.5 MB); the tests on Windows, macOS, ARM64 hardware and SCE-CC are open |
 | [Stream pane](Done/stream-pane/stream-pane.md) | Closed | 2026-12-23 | 2026-12-24 | DSHub plots and records 16 channels at 48 kHz with no loss; the check on the SCE-CC board (T12) is open |
 | [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
@@ -21,6 +22,13 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 None.
 
 ## Done specs
+
+- **Adapt DSHub to datastream library 0.5.1.0 (Closed):** DSHub and `dshub-tui` find and control devices with library 0.5.0.0 or later. They release Control, show who has it, and show the reason of a refused value.
+  - Scan and connection with no port: no device with library 0.5.1.0 found → found on the new default ports, which the user can edit.
+  - Control at the end of the program: it stayed in the device → released in approximately 130 ms on an SCE-CC, on TCP and UDP.
+  - Scan behind a firewall: 0 devices → the board is found, with a query of all addresses after a question.
+  - Rules of the library: 21 of 21 tests pass in isolated networks, with no rig.
+  - Open: the duration, the firmware version and the `skipped` value of the stream test on an SCE-CC (T16). The user reported no losses.
 
 - **DSHub in the terminal (Closed):** `dshub-tui` is a second application for a terminal, with the same backend, Profiles and safety rules as DSHub. The parts with no user interface are now in `dshub-core`.
   - The task with four plots of 10 min: 79.5 → 10.9 MB of memory, and 14 → 3 % of one core.

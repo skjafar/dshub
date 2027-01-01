@@ -9,7 +9,7 @@ use super::{
     table_fit, theme, Pane,
 };
 use crate::backend::stream::{
-    protocol::{Descriptor, Refusal, SourceState, DEFAULT_PORT, MAX_DECIMATION},
+    protocol::{Descriptor, Refusal, SourceState, MAX_DECIMATION},
     receiver::{self, Problem, State, Stream, Timing, View, WANTED_BUFFER},
     record::{Conversion, Disk, Format, Outcome, Progress},
     store::{Column, Columns, Snapshot},
@@ -621,23 +621,22 @@ fn settings_row(
     view: &View,
     device: Option<&str>,
 ) {
+    let port = session.ports.stream;
     let live = &mut session.stream;
     let active = view.state.active();
     let locked = active && live.recording();
-    let target = address(&s.address, device);
+    let target = address(&s.address, device, port);
     // The description must be the one of this address.
     let described = target.is_ok() && view.address == target.clone().ok();
     ui.horizontal_wrapped(|ui| {
         ui.add_enabled(
             !locked,
             egui::TextEdit::singleline(&mut s.address)
-                .hint_text(device.map_or("IP address:port".into(), |ip| {
-                    format!("{ip}:{DEFAULT_PORT}")
-                }))
+                .hint_text(device.map_or("IP address:port".into(), |ip| format!("{ip}:{port}")))
                 .desired_width(150.),
         )
         .on_hover_text(format!(
-            "The address of the stream. Empty: the connected device, port {DEFAULT_PORT}."
+            "The address of the stream. Empty: the connected device, port {port}."
         ));
         let elsewhere = active && !described;
         let first = described && view.descriptors.is_empty() || !described;

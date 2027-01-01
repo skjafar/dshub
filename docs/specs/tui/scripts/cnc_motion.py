@@ -11,7 +11,7 @@ link.settimeout(1)
 
 
 def send(kind, address, value):
-    link.sendto(struct.pack('<HHi', kind, address, value), ('127.0.0.1', 2011))
+    link.sendto(struct.pack('<HHi', kind, address, value), ('127.0.0.1', 22011))
     status = struct.unpack('<h', link.recv(64)[:2])[0]
     assert status >= 0, f'the emulator refused {kind} {address} {value}: {status}'
 

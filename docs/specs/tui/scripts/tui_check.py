@@ -40,7 +40,7 @@ class Emulator:
     address, value, name = '127.0.0.1', '0', '127.0.0.1'
 
     def __init__(self):
-        assert not listens(2009), 'the port is not free'
+        assert not listens(22009), 'the port is not free'
         self.lines, self.first, self.mode = [], 0, 'normal'
         self.start()
 
@@ -63,6 +63,8 @@ class Emulator:
                 out.append((2, int(m[1]), int(m[2])))
             elif 'Take Control' in line:
                 out.append((5, 0, 1))
+            elif 'Release Control' in line:
+                out.append((5, 0, 0))
             elif 'SYS_COMMAND' in line:
                 code = 14 if 'E_STOP' in line else 65002 if 'RESET' in line else line
                 out.append((0, code, 0))
@@ -88,7 +90,7 @@ class Emulator:
         end = time.time() + 3
         while time.time() < end:
             try:
-                with socket.create_connection(('127.0.0.1', 2009), 1) as c:
+                with socket.create_connection(('127.0.0.1', 22009), 1) as c:
                     c.sendall(struct.pack('<HHi', 1, 0, 0))
                     c.settimeout(1)
                     if len(c.recv(8)) == 8:
@@ -131,7 +133,7 @@ class Device(threading.Thread):
             value = self.control if (kind, address) == (6, 2) else self.values.get(address, 0)
             return struct.pack('<hHi', {1: 1, 3: 3, 6: 1}[kind], address, value)
         if kind == 5:
-            self.control = 1
+            self.control = 1 if value else 0        # as datastream library 0.5
             return struct.pack('<hHi', 5, address, 0)
         if self.mode == 'silent':
             return b''
@@ -287,7 +289,7 @@ def connect(device, *args, control=True, **more):
         t.wait('Take Control of')
         assert device.changes() == [], device.changes()
         t.key('\r')
-        t.wait('Control: this session')
+        t.wait('Control held')
         assert device.changes() == [(5, 0, 1)], device.changes()
         device.clear()
     return t
@@ -325,7 +327,7 @@ def check_refused_write(device):
     select(t, 'SPINDLE_SPEED')
     t.key('\r', '7500', '\r')
     t.wait('✖ Refused')
-    t.wait('the device refused the write')
+    t.wait('Refused: the device does not permit')
     # The value of the device stays on the screen.
     t.wait('6000 RPM')
     return t
@@ -400,7 +402,7 @@ def check_lost_connection(device):
     t.key('\r', '\r')
     device.back()
     t.wait('● Connected', 20)
-    t.wait('◇ Monitoring only')
+    t.wait('◇ Control: nobody')
     t.wait(f' {device.value} RPM')
     assert not re.search('SPINDLE_SPEED_SETPOINT +!', t.screen()), t.screen()
     t.key('\r')
@@ -574,7 +576,7 @@ def check_dashboard(device):
     t.key('C')
     t.wait('Take Control of')
     t.key('\r')
-    t.wait('Control: this session')
+    t.wait('Control held')
     device.clear()
     # The other view removes the selection, so Enter does nothing.
     t.key('1', '6', '\r', '\r')
@@ -602,7 +604,7 @@ def check_dashboard(device):
     t.key('\r', '\r')
     device.back()
     t.wait('● Connected', 20)
-    t.wait('◇ Monitoring only')
+    t.wait('◇ Control: nobody')
     t.key('\r')
     t.wait('Take Control first')
     assert device.changes() == [], device.changes()
@@ -642,7 +644,7 @@ def check_dashboard_refused(device):
     t.key(DOWN, '\r')
     t.wait('Write MOTOR_X_MAX_VEL')
     t.key('4321', '\r')
-    t.wait('the device refused the write')
+    t.wait('Refused: the device does not permit')
     t.wait('[ Write ] ✖')
     return t
 
@@ -666,7 +668,7 @@ def check_dashboard_from_file(device):
     t.key('C')
     t.wait('Take Control of')
     t.key('\r')
-    t.wait('Control: this session')
+    t.wait('Control held')
     device.clear()
     t.key('6')
     t.wait('! Needs review: OLD_NAME was at address 13')
@@ -689,6 +691,23 @@ def check_dashboard_from_file(device):
     return t
 
 
+def check_release(device):
+    """A release needs the dialog and Enter. No write follows it."""
+    t = connect(device)
+    t.key('C')
+    t.wait('Release Control of')
+    assert device.changes() == [], device.changes()
+    t.key('\r')
+    t.wait('Control released')
+    t.wait('Control: nobody')
+    assert device.changes() == [(5, 0, 0)], device.changes()
+    select(t, 'SPINDLE_SPEED')
+    t.key('\r')
+    t.wait('Take Control first')
+    assert device.changes() == [(5, 0, 0)], device.changes()
+    return t
+
+
 def check_address(device):
     """The address box of the Connect view, from the start with no address."""
     host, _, port = device.address.partition(':')
@@ -698,10 +717,10 @@ def check_address(device):
     # Letters are text here. An incorrect address sends nothing.
     t.key(*'10.0.0.300', '\r')
     t.wait('The address is not correct')
-    t.key('\x15', *host, '\t', *(port or '2009'), '\r')
+    t.key('\x15', *host, '\t', *(port or '22009'), '\r')
     t.wait('● Connected')
     t.wait('JOG_DISTANCE')
-    t.wait('Monitoring only')
+    t.wait('Control: nobody')
     t.key('D')
     t.wait('▸')
     t.key('I')
@@ -737,11 +756,12 @@ def check_views(device):
     t.close()
     device.clear()
     udp = Tui(device.address, '--udp')
-    udp.wait('2011 UDP')
+    udp.wait('22011 UDP')
+    # The end of the first program released Control.
     udp.key('C')
-    udp.wait('will lose it')
+    udp.wait('Take Control of')
     udp.key('\r')
-    udp.wait('Control: this session')
+    udp.wait('Control held')
     udp.key('q')
     assert udp.gone() == 0
     return udp

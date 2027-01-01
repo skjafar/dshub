@@ -4,7 +4,7 @@ Each spec uses these scripts. Do not write a new script for a job that one of th
 
 `.gitignore` ignores each folder with the name `scripts/`. Add a new file here with `git add -f`.
 
-No script here uses a physical device. A script that needs the rig (TCP 2009, UDP 2011) says so in its table.
+No script here uses a physical device. A script that needs the rig (TCP 22009, UDP 22011) says so in its table.
 
 ## Stream devices
 
@@ -21,6 +21,10 @@ The datastream library has a different licence from DSHub. `get_stream_boards.sh
 `DSHUB_DATASTREAM` names the cache folder, if it is not `~/.cache/dshub-datastream`.
 
 `sce-cc-flags.json` has the names of the FLAGS bits of SCE-CC. Import it in the Stream pane with **Names** > **Import…**.
+
+## Datastream library rules
+
+`library_rules.sh [TEST NAME]` runs `crates/core/tests/library_rules.rs` with the emulator. Each test has its own isolated network, so it needs no rig and takes approximately 15 s after the build.
 
 ## Stream pane
 

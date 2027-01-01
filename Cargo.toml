@@ -37,12 +37,16 @@ egui_plot = "0.39"
 egui-phosphor = "0.15"
 serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["signal"] }
 log = { workspace = true }
 jiff = { workspace = true }
 rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui_extras = { version = "0.38.0", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+# The default action of SIGTERM, after the release of Control.
+libc = "0.2"
 
 # Dependencies build without debug information. This makes debug builds
 # much smaller and faster to link. DSHub's own code keeps full debug

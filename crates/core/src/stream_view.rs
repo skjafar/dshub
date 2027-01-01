@@ -2,9 +2,7 @@
 //! channels, the lanes of the flags, and the texts. It has no user interface,
 //! so DSHub and `dshub-tui` show the same.
 use crate::backend::stream::{
-    protocol::{
-        Channel, Descriptor, Mode, Refusal, SampleType, Subscribe, DEFAULT_PORT, MAX_DECIMATION,
-    },
+    protocol::{Channel, Descriptor, Mode, Refusal, SampleType, Subscribe, MAX_DECIMATION},
     receiver::{self, Quiet, State, View},
     store::{Break, Cause, Column},
 };
@@ -91,8 +89,9 @@ pub struct PlotSettings {
     pub range: Option<[f64; 2]>,
 }
 
-/// The address of the stream: the text, or the address of the session.
-pub fn address(text: &str, session: Option<&str>) -> Result<SocketAddr, String> {
+/// The address of the stream: the text, or the address of the session. `port`
+/// is the port when the text has none.
+pub fn address(text: &str, session: Option<&str>, port: u16) -> Result<SocketAddr, String> {
     let text = text.trim();
     let text = if text.is_empty() {
         session.ok_or("Connect to a device, or enter the address of the stream")?
@@ -107,8 +106,8 @@ pub fn address(text: &str, session: Option<&str>) -> Result<SocketAddr, String> 
         };
     }
     text.parse::<IpAddr>()
-        .map(|ip| SocketAddr::new(ip, DEFAULT_PORT))
-        .map_err(|_| format!("\"{text}\" is not an IP address, for example 192.168.1.10:2012"))
+        .map(|ip| SocketAddr::new(ip, port))
+        .map_err(|_| format!("\"{text}\" is not an IP address, for example 192.168.1.10:{port}"))
 }
 
 /// The settings for the receiver, or the reason why a start is not possible.
@@ -448,8 +447,8 @@ mod tests {
 
     #[test]
     fn a_start_needs_a_description_and_one_channel() {
-        let target = address("10.0.0.7", None).unwrap();
-        assert_eq!(target.port(), DEFAULT_PORT);
+        let target = address("10.0.0.7", None, 22012).unwrap();
+        assert_eq!(target.port(), 22012);
         let d = descriptor();
         let mut s = Settings::default();
         assert!(request(&s, target, None).is_err());
@@ -462,8 +461,8 @@ mod tests {
 
     #[test]
     fn the_address_comes_from_the_text_or_from_the_session() {
-        let text = |text, session| address(text, session).map(|a| a.to_string());
-        assert_eq!(text("", Some("10.0.0.7")), Ok("10.0.0.7:2012".into()));
+        let text = |text, session| address(text, session, 22012).map(|a| a.to_string());
+        assert_eq!(text("", Some("10.0.0.7")), Ok("10.0.0.7:22012".into()));
         assert_eq!(
             text(" 10.0.0.8:99 ", Some("10.0.0.7")),
             Ok("10.0.0.8:99".into())

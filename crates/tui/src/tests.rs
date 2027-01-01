@@ -24,6 +24,7 @@ use dshub_core::{
     },
     communicator::now_ms,
     model::*,
+    scanner::Network,
     session::{Action, OutcomeStatus, WriteOutcome},
     types::*,
 };
@@ -59,7 +60,10 @@ fn offline(read_only: bool) -> (App, UnboundedReceiver<Action>) {
     };
     let mut app = App::new(&options, vec![], Settings::default(), None).unwrap();
     let (tx, rx) = unbounded_channel();
-    app.session.tx = tx;
+    // The actor ends when its channel closes, and then refuses a Disconnect.
+    std::mem::forget(std::mem::replace(&mut app.session.tx, tx));
+    // The control state of `connection` decides.
+    app.session.took_control = true;
     (app, rx)
 }
 /// For a picture only: nobody reads the actions.
@@ -75,15 +79,15 @@ fn device(name: &str) -> DiscoveredDevice {
         device_id: 1,
         board_type: 1,
         firmware_version: 0x0200,
-        tcp_port: 2009,
-        udp_port: 2011,
+        tcp_port: 22009,
+        udp_port: 22011,
         claimed_ip: None,
     }
 }
 fn connection(control: bool) -> DeviceConnection {
     DeviceConnection {
         ip: "10.0.0.21".into(),
-        port: 2009,
+        port: 22009,
         interface_type: InterfaceType::Tcp,
         connected: true,
         reconnecting: false,
@@ -145,7 +149,12 @@ fn select(app: &mut App, name: &str) {
 /// The writes, commands and Control requests; reads and subscriptions are free.
 fn sent(rx: &mut UnboundedReceiver<Action>) -> Vec<Action> {
     std::iter::from_fn(|| rx.try_recv().ok())
-        .filter(|a| matches!(a, Action::Write(..) | Action::Command(..) | Action::Control))
+        .filter(|a| {
+            matches!(
+                a,
+                Action::Write(..) | Action::Command(..) | Action::Control | Action::Release(_)
+            )
+        })
         .collect()
 }
 fn picture(app: &App) -> Buffer {
@@ -296,7 +305,7 @@ fn streamed(app: &mut App, losses: bool) {
         (sequence, first) = (sequence + 1, first + 20);
     }
     app.stream.data = Some(store.snapshot());
-    let address = "10.0.0.34:2012".parse().unwrap();
+    let address = "10.0.0.34:22012".parse().unwrap();
     let v = &mut app.stream.view;
     v.state = State::Streaming;
     v.address = Some(address);
@@ -356,7 +365,7 @@ fn start_dialog(app: &mut App) {
     app.update();
     press(app, KeyCode::Char('s'));
     let v = &mut app.stream.view;
-    v.address = Some("10.0.0.21:2012".parse().unwrap());
+    v.address = Some("10.0.0.21:22012".parse().unwrap());
     v.descriptors.insert(1, Arc::new(source()));
 }
 /// Shows a dashboard, with samples for its trends.
@@ -413,6 +422,7 @@ fn outcome(status: OutcomeStatus) -> WriteOutcome {
         sent_at: now_ms(),
         status,
         acked_at: None,
+        refusal: None,
     }
 }
 
@@ -429,8 +439,8 @@ fn scenes() -> Vec<(&'static str, App)> {
         d
     }];
     for (address, udp, name) in [
-        ("10.0.0.21:2009", false, Some("CNC-01")),
-        ("192.168.1.50:2011", true, None),
+        ("10.0.0.21:22009", false, Some("CNC-01")),
+        ("192.168.1.50:22011", true, None),
     ] {
         app.settings.recent.push(Recent {
             address: address.into(),
@@ -449,6 +459,22 @@ fn scenes() -> Vec<(&'static str, App)> {
     type_text(&mut app, "10.0.0.300");
     press(&mut app, KeyCode::Enter);
     out.push(("address", app));
+
+    let mut app = still(offline(false));
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('o'));
+    out.push(("ports", app));
+
+    let mut app = still(offline(false));
+    app.session.unanswered = Some(two_networks());
+    press(&mut app, KeyCode::Esc);
+    out.push(("no-reply", app));
+
+    let mut app = still(offline(false));
+    app.session.unanswered = Some(two_networks());
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('a'));
+    out.push(("scan", app));
 
     let results = |app: &mut App| {
         for (address, status) in [
@@ -501,7 +527,7 @@ fn scenes() -> Vec<(&'static str, App)> {
     app.session.logs.clear();
     app.view = View::Log;
     app.session
-        .toast(Role::Info, "Connected via TCP to 10.0.0.21:2009");
+        .toast(Role::Info, "Connected via TCP to 10.0.0.21:22009");
     app.session.toast(Role::Warn, "UDP replies are not authenticated and are easy to spoof on a shared network. Prefer TCP where possible.");
     app.session.toast(Role::Error, "Connection timed out");
     app.update();
@@ -515,6 +541,10 @@ fn scenes() -> Vec<(&'static str, App)> {
     app.session.connection.as_mut().unwrap().control_state = 2;
     press(&mut app, KeyCode::Char('C'));
     out.push(("control", app));
+
+    let mut app = still(online(true));
+    press(&mut app, KeyCode::Char('C'));
+    out.push(("release", app));
 
     let mut app = still(online(false));
     plotted(&mut app);
@@ -638,7 +668,11 @@ fn no_size_and_no_view_stops_the_program() {
         None,
         Some(Dialog::Help { top: 500 }),
         Some(Dialog::Quit),
-        Some(Dialog::Control),
+        Some(Dialog::Control {
+            owner: 102,
+            own: false,
+            release: true,
+        }),
         Some(Dialog::Profiles { selected: 1 }),
         Some(Dialog::Traces { selected: 2 }),
         Some(Dialog::Range {
@@ -650,7 +684,7 @@ fn no_size_and_no_view_stops_the_program() {
         Some(Dialog::Channels { selected: 40 }),
         Some(Dialog::RecordStream { csv: true }),
         Some(Dialog::Stream(Box::new(Start {
-            asked: Some("10.0.0.34:2012".parse().unwrap()),
+            asked: Some("10.0.0.34:22012".parse().unwrap()),
             channel: 5,
             ..Start::new(&app.settings.stream)
         }))),
@@ -780,7 +814,11 @@ fn a_write_goes_out_one_time_with_its_result() {
     assert!(text(&app).contains("… Sending") && !text(&app).contains("Confirmed"));
     for (status, table, message) in [
         (OutcomeStatus::Unknown, "? Unknown", "no reply"),
-        (OutcomeStatus::Refused, "✖ Refused", "refused the write"),
+        (
+            OutcomeStatus::Refused,
+            "✖ Refused",
+            "Refused: the device does not permit this value. SPINDLE_SPEED_SETPOINT",
+        ),
         (
             OutcomeStatus::Confirmed,
             "✔ Confirmed",
@@ -788,14 +826,19 @@ fn a_write_goes_out_one_time_with_its_result() {
         ),
     ] {
         let key = (Space::Register, 13);
-        app.session.writes.get_mut(&key).unwrap().status = status;
+        let o = app.session.writes.get_mut(&key).unwrap();
+        o.status = status;
+        o.refusal = (status == OutcomeStatus::Refused).then_some(-10);
         assert!(app.drain());
         let shown = text(&app);
         assert!(shown.contains(table) && shown.contains(message), "{shown}");
+        resize(&mut app, 100, 24);
+        let shown = text(&app);
         assert!(
             shown.contains("SPINDLE_SPEED_SETPOINT = 7500 RPM"),
             "{shown}"
         );
+        resize(&mut app, 80, 24);
     }
 }
 
@@ -898,6 +941,84 @@ fn control_needs_enter() {
     assert!(matches!(sent(&mut rx)[..], [Action::Control]));
 }
 
+/// The first line names the interface that has Control, at each size.
+#[test]
+fn the_first_line_names_the_owner_of_control() {
+    for (udp, owner, took, name) in [
+        (false, 0, false, "◇ Control: nobody"),
+        (false, 1, true, "◆ Control held"),
+        (true, 2, true, "◆ Control held (shared on UDP)"),
+        (true, 2, false, "◇ Control: a UDP client"),
+        (false, 101, false, "◇ Control: TCP command line"),
+        (false, 103, false, "◇ Control: control panel"),
+    ] {
+        for width in [80, 100, 200] {
+            let (mut app, _rx) = online(false);
+            let mut c = connection(false);
+            c.ip = "192.168.100.100".into();
+            c.control_state = owner;
+            if udp {
+                c.interface_type = InterfaceType::Udp;
+            }
+            app.session.connection = Some(c);
+            app.session.took_control = took;
+            app.session.devices[0].ip_address = "192.168.100.100".into();
+            app.session.devices[0].board_name = "A device with a long name".into();
+            resize(&mut app, width, 24);
+            let first = text(&app).lines().next().unwrap().to_string();
+            assert!(first.contains(name), "{width}: {first}");
+        }
+    }
+    let (mut app, _rx) = online(false);
+    app.session.read_only = true;
+    app.session.connection.as_mut().unwrap().control_state = 102;
+    let first = text(&app).lines().next().unwrap().to_string();
+    assert!(first.contains("◇ Read-only  Control: USB"), "{first}");
+}
+
+/// T5 and T8 in the terminal: a release needs the dialog and Enter.
+#[test]
+fn control_can_be_released() {
+    // The own Control.
+    let (mut app, mut rx) = online(true);
+    press(&mut app, KeyCode::Char('C'));
+    assert!(text(&app).contains("Release Control of CNC-01?"));
+    press(&mut app, KeyCode::Esc);
+    assert!(sent(&mut rx).is_empty());
+    press(&mut app, KeyCode::Char('C'));
+    press(&mut app, KeyCode::Enter);
+    assert!(matches!(sent(&mut rx)[..], [Action::Release(1)]));
+    assert!(!app.session.controlled() && app.dialog.is_none());
+
+    // The Control of USB: Take Control is the first choice.
+    for (down, release) in [(0, false), (1, true), (2, false)] {
+        let (mut app, mut rx) = online(false);
+        app.session.connection.as_mut().unwrap().control_state = 102;
+        press(&mut app, KeyCode::Char('C'));
+        assert!(text(&app).contains("USB"), "{}", text(&app));
+        for _ in 0..down {
+            press(&mut app, KeyCode::Down);
+        }
+        assert!(sent(&mut rx).is_empty());
+        // The release is for the owner that the user saw.
+        app.session.connection.as_mut().unwrap().control_state = 103;
+        press(&mut app, KeyCode::Enter);
+        match sent(&mut rx)[..] {
+            [Action::Release(102)] => assert!(release),
+            [Action::Control] => assert!(!release),
+            ref other => panic!("{other:?}"),
+        }
+    }
+
+    // Nobody has it: there is nothing to release.
+    let (mut app, mut rx) = online(false);
+    press(&mut app, KeyCode::Char('C'));
+    assert!(!text(&app).contains("Release"));
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert!(matches!(sent(&mut rx)[..], [Action::Control]));
+}
+
 /// R7: old values, and no write.
 #[test]
 fn a_lost_connection_closes_the_dialog_and_marks_the_values() {
@@ -926,10 +1047,17 @@ fn a_device_that_ends_each_connection_can_have_another_client() {
     let (mut app, _rx) = online(false);
     app.lost = Some(now_ms());
     assert!(text(&app).contains("The values are old"));
-    app.seen.clear();
+    app.session
+        .app
+        .emit(dshub_core::runtime::Event::ClientLimit);
+    app.drain();
+    resize(&mut app, 80, 24);
     assert!(text(&app).contains("another client has it"));
-    app.session.connection.as_mut().unwrap().interface_type = InterfaceType::Udp;
-    assert!(!text(&app).contains("another client has it"));
+    // A new connection removes the message.
+    let status = dshub_core::runtime::Event::ConnectionStatus(connection(false));
+    app.session.app.emit(status);
+    app.drain();
+    assert!(!app.session.client_limit);
 }
 
 #[test]
@@ -1068,7 +1196,11 @@ fn hostile_text_stays_text() {
         Some(Dialog::Stream(Box::new(start))),
         Some(Dialog::Channels { selected: 0 }),
         Some(Dialog::command(bad)),
-        Some(Dialog::Control),
+        Some(Dialog::Control {
+            owner: 102,
+            own: false,
+            release: true,
+        }),
         Some(Dialog::Profiles { selected: 0 }),
         Some(Dialog::Write {
             binding: Binding::new(Space::Register, &entry),
@@ -1169,7 +1301,7 @@ fn a_small_and_a_capital_letter_are_the_same_key() {
         (View::Dashboard, "n"),
         (View::Stream, "sxf"),
         (View::Log, ""),
-        (View::Connect, "tsix"),
+        (View::Connect, "tsixo"),
     ] {
         for letter in everywhere.chars().chain(own.chars()) {
             if (view, letter) == (View::Connect, 'd') {
@@ -1198,7 +1330,7 @@ fn the_connect_view_takes_an_address_and_a_port() {
     // With no device to select, the box has the keys. Letters are text.
     let (mut app, mut rx) = offline(false);
     assert!(app.addressing());
-    assert!(text(&app).contains("2009"));
+    assert!(text(&app).contains("22009"));
     type_text(&mut app, "bench-1q");
     assert!(app.end.is_none() && app.dialog.is_none());
     press(&mut app, KeyCode::Backspace);
@@ -1216,9 +1348,9 @@ fn the_connect_view_takes_an_address_and_a_port() {
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Char(' '));
-    assert!(text(&app).contains("UDP") && text(&app).contains("2011"));
+    assert!(text(&app).contains("UDP") && text(&app).contains("22011"));
     press(&mut app, KeyCode::Enter);
-    assert_eq!(connects(&mut rx), [("10.0.0.7".into(), 2011, true)]);
+    assert_eq!(connects(&mut rx), [("10.0.0.7".into(), 22011, true)]);
 
     // A paste with a port, and new text in place of the last address.
     let (mut app, mut rx) = offline(false);
@@ -1282,7 +1414,7 @@ fn the_address_box_and_the_list_give_the_keys_to_each_other() {
     assert!(!app.addressing());
     // Enter on a device puts its address in the box.
     press(&mut app, KeyCode::Enter);
-    assert_eq!(connects(&mut rx), [("10.0.0.21".into(), 2009, false)]);
+    assert_eq!(connects(&mut rx), [("10.0.0.21".into(), 22009, false)]);
     assert_eq!(app.address.host.text(), "10.0.0.21");
     assert!(app.address.port.text().is_empty());
 
@@ -1724,6 +1856,7 @@ fn a_profile_from_a_file_asks_before_each_button() {
     let (tx, mut rx) = unbounded_channel();
     app.session.tx = tx;
     app.session.connection = Some(connection(true));
+    app.session.took_control = true;
     app.drain();
     dashboard(&mut app, 0);
     assert!(app.dash.sheet.controls.len() > 20);
@@ -2259,4 +2392,166 @@ fn a_plain_terminal_gets_only_plain_characters() {
             assert!(bad.is_empty(), "{name}: {bad}\n{seen}");
         }
     }
+}
+
+fn two_networks() -> Vec<Network> {
+    let mask = [255, 255, 255, 0].into();
+    [("eth0", [10, 0, 0, 7]), ("wlan0", [192, 168, 1, 20])]
+        .map(|(name, ip)| Network::new(name, ip.into(), mask).unwrap())
+        .into()
+}
+
+/// A scan of each address needs a scan with no reply, and then Enter in the
+/// dialog that shows the risk.
+#[test]
+fn only_the_dialog_starts_a_scan_of_each_address() {
+    let (mut app, mut rx) = offline(false);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('a'));
+    assert!(app.dialog.is_none(), "no scan before");
+    app.session.unanswered = Some(vec![]);
+    assert!(text(&app).contains("A firewall on this computer"));
+    assert!(!text(&app).contains("A queries all addresses"));
+    press(&mut app, KeyCode::Char('a'));
+    assert!(app.dialog.is_none(), "no network of the correct size");
+
+    app.session.unanswered = Some(two_networks());
+    assert!(text(&app).contains("A queries all addresses"));
+    press(&mut app, KeyCode::Char('a'));
+    let shown = text(&app);
+    for part in ["254 addresses", "eth0 10.0.0.0/24", "the administrator can"] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Esc);
+    assert!(rx.try_recv().is_err(), "Esc sends nothing");
+    press(&mut app, KeyCode::Char('a'));
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    let sent = rx.try_recv();
+    assert!(
+        matches!(&sent, Ok(Action::ScanNetwork(n, 22011)) if *n == two_networks()[1]),
+        "{sent:?}"
+    );
+    assert!(app.dialog.is_none() && app.session.scanning);
+    assert!(app.session.unanswered.is_none());
+}
+
+/// The dialog changes the ports of the scan, the connection and the stream.
+#[test]
+fn the_user_can_change_the_default_ports() {
+    let (mut app, mut rx) = offline(false);
+    press(&mut app, KeyCode::Esc);
+    let change = |app: &mut App, ports: [&str; 3]| {
+        press(app, KeyCode::Char('o'));
+        for port in ports {
+            app.dialog.as_mut().unwrap().field().unwrap().clear();
+            type_text(app, port);
+            press(app, KeyCode::Down);
+        }
+        press(app, KeyCode::Enter);
+    };
+    change(&mut app, ["0", "2011", "2012"]);
+    assert!(text(&app).contains("Type a port from 1 to 65535"));
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(app.session.ports, Ports::default(), "Esc changes nothing");
+
+    change(&mut app, ["2009", "2011", "2012"]);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.settings.ports, app.session.ports);
+    press(&mut app, KeyCode::Char('s'));
+    assert!(matches!(rx.try_recv(), Ok(Action::Scan(2011))));
+    app.connect_to("10.0.0.5", false);
+    let sent = std::iter::from_fn(|| rx.try_recv().ok()).last();
+    assert!(matches!(sent, Some(Action::Connect(_, 2009, false))));
+    app.session.connection = Some(connection(false));
+    let start = Start::new(&app.settings.stream);
+    assert_eq!(app.stream_address(&start).unwrap().port(), 2012);
+
+    // Empty fields give the ports of the library.
+    app.session.connection = None;
+    change(&mut app, ["", "", ""]);
+    assert_eq!(app.session.ports, Ports::default());
+}
+
+/// The box shows and uses the ports from the settings. A default port in it
+/// is not a port that the user typed.
+#[test]
+fn the_address_box_uses_the_ports_of_the_settings() {
+    let own = Ports {
+        tcp: 3009,
+        udp: 3011,
+        stream: 3012,
+    };
+    let recent = |address: &str| Recent {
+        address: address.into(),
+        udp: false,
+        name: None,
+        profile: None,
+        used: 0.,
+    };
+    let start = |address: &str| {
+        let settings = Settings {
+            ports: own,
+            recent: vec![recent(address)],
+            ..Settings::default()
+        };
+        let mut app = App::new(&Options::default(), vec![], settings, None).unwrap();
+        let (tx, rx) = unbounded_channel();
+        app.session.tx = tx;
+        app.view = View::Connect;
+        (app, rx)
+    };
+    let connect = |app: &mut App| {
+        press(app, KeyCode::Char('i'));
+        press(app, KeyCode::Enter);
+    };
+    // The default port of the settings is not a port of the address.
+    let (mut app, mut rx) = start("10.0.0.9:3009");
+    assert_eq!(app.address.port.text(), "");
+    assert!(box_line(&app).contains(" 3009 "), "{}", text(&app));
+    connect(&mut app);
+    assert_eq!(connects(&mut rx), [("10.0.0.9".into(), 3009, false)]);
+
+    // The user changes the default ports: the box after a connection, and the
+    // box with a transport that changed.
+    let changed = Ports {
+        tcp: 4009,
+        udp: 4011,
+        stream: 4012,
+    };
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Char('o'));
+    for port in ["4009", "4011", "4012"] {
+        app.dialog.as_mut().unwrap().field().unwrap().clear();
+        type_text(&mut app, port);
+        press(&mut app, KeyCode::Down);
+    }
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.session.ports, changed);
+    assert_eq!(app.address.host.text(), "10.0.0.9");
+    assert!(box_line(&app).contains(" 4009 "), "{}", text(&app));
+    press(&mut app, KeyCode::Char('t'));
+    assert!(box_line(&app).contains(" 4011 "), "{}", text(&app));
+    connect(&mut app);
+    assert_eq!(connects(&mut rx), [("10.0.0.9".into(), 4011, true)]);
+
+    // An address with a different port keeps it.
+    let (mut app, mut rx) = start("10.0.0.9:5000");
+    app.session.ports = changed;
+    assert!(box_line(&app).contains(" 5000 "), "{}", text(&app));
+    connect(&mut app);
+    assert_eq!(connects(&mut rx), [("10.0.0.9".into(), 5000, false)]);
+
+    // An address that is not complete has no port of a device.
+    let (mut app, _rx) = start("10.0.0.9:3009");
+    app.address.set("", None);
+    assert!(box_line(&app).contains(" 3009 "), "{}", text(&app));
+}
+/// The line of the address box.
+fn box_line(app: &App) -> String {
+    let screen = text(app);
+    let line = screen.lines().find(|l| l.contains("IP address"));
+    line.unwrap().to_string()
 }

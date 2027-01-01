@@ -72,6 +72,10 @@ pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     if let Some(o) = app.session.writes.get(&key) {
         let (role, text) = super::outcome(o.status);
         add(format!("Write    {text}"), theme.role(role));
+        if let Some(status) = o.refusal {
+            let reason = dshub_core::communicator::refusal(status);
+            add(reason, theme.role(role));
+        }
     }
     if let Some(m) = meta.filter(|m| !m.description.is_empty()) {
         add(String::new(), theme.plain());

@@ -28,7 +28,7 @@ const HELP: &str = "\
 Tab            The next view
 D              Devices and connections
 P              Select a Profile
-C              Take Control (it asks first)
+C              Take or release Control (it asks first)
 Esc            Clear: remove the filter, or remove a message
 R              Start or stop a recording
 Q, Ctrl+C      Quit
@@ -75,9 +75,11 @@ Losses         lost: on the network. skipped: in the device
 
 Connect:
 S              Scan the network
+A              If no device replied: query all addresses of a network
 I              Go to the address box. Up in the first line also does this
 Tab            In the box: the next field. Enter connects
 Down, Esc      In the box: go back to the devices
+O              The default ports, for devices with other ports
 T              TCP or UDP
 X              Disconnect
 
@@ -90,7 +92,11 @@ pub fn keys(dialog: &Dialog) -> &'static str {
     match dialog {
         Dialog::Help { .. } => "↑↓ Move  Esc Close",
         Dialog::Quit => "Enter Quit  Esc Cancel",
-        Dialog::Control => "Enter Take Control  Esc Cancel",
+        Dialog::Control { own: true, .. } => "Enter Release Control  Esc Cancel",
+        Dialog::Control { owner: 0, .. } => "Enter Take Control  Esc Cancel",
+        Dialog::Control { .. } => "↑↓ Select  Enter Use  Esc Cancel",
+        Dialog::Ports { .. } => "↑↓ Next field  Enter Use  Esc Cancel",
+        Dialog::Scan { .. } => "↑↓ Select  Enter Query  Esc Cancel",
         Dialog::Profiles { .. } => "↑↓ Select  Enter Use  Esc Cancel",
         Dialog::Range { .. } => "Tab Next field  Enter Use  Esc Cancel",
         Dialog::Traces { .. } => "↑↓ Select  Space Hide  ←→ Scale  X Remove  +- Time  Enter Close",
@@ -131,33 +137,127 @@ pub fn draw(app: &App, dialog: &Dialog, theme: Theme, buf: &mut Buffer, area: Re
             );
             "Quit?".to_string()
         }
-        Dialog::Control => {
+        Dialog::Control { own: true, .. } => {
             long(
                 &mut lines,
-                &format!("Take Control of {device}?"),
+                &format!("Release Control of {device}?"),
                 theme.strong(),
             );
-            let other = app
-                .session
-                .connection
-                .as_ref()
-                .map_or(0, |c| c.control_state);
-            if other != 0 {
+            lines.push(plain(String::new()));
+            let text = if app.session.shares_control() {
+                "All UDP clients of the device share Control, so they all lose it."
+            } else {
+                "This session then cannot write values or send commands until it takes \
+                 Control again."
+            };
+            long(&mut lines, text, theme.plain());
+            "Control".into()
+        }
+        Dialog::Control { owner, release, .. } => {
+            let own = if app.session.shares_control() {
+                "With Control, this session can write values and send commands. The device \
+                 gives Control to all its UDP clients together."
+            } else {
+                "With Control, this session can write values and send commands."
+            };
+            let text = if *owner == 0 {
+                long(
+                    &mut lines,
+                    &format!("Take Control of {device}?"),
+                    theme.strong(),
+                );
+                own.to_string()
+            } else {
                 warn = true;
-                let name = dshub_core::session::control_interface_name(other as i32);
+                let name = dshub_core::session::control_interface_name(*owner);
                 long(
                     &mut lines,
                     &format!("Now {name} has Control and will lose it."),
                     theme.role(Role::Warn),
                 );
-            }
+                lines.push(plain(String::new()));
+                for (choice, text) in [
+                    (false, format!("Take Control of {device}")),
+                    (true, "Release Control: nobody has it then".into()),
+                ] {
+                    let selected = choice == *release;
+                    let mark = if selected { "▸" } else { " " };
+                    let style = if selected {
+                        theme.selected()
+                    } else {
+                        theme.plain()
+                    };
+                    lines.push(vec![Text(format!("{mark} {text}"), style)]);
+                }
+                if *release {
+                    format!(
+                        "Then {name} cannot write or send commands until it takes Control again."
+                    )
+                } else {
+                    own.to_string()
+                }
+            };
             lines.push(plain(String::new()));
+            long(&mut lines, &text, theme.plain());
+            "Control".into()
+        }
+        Dialog::Scan { networks, selected } => {
+            warn = true;
+            let count = networks[*selected].hosts().len();
             long(
                 &mut lines,
-                "With Control, this session can write values and send commands.",
-                theme.plain(),
+                &format!("Query all {count} addresses of a network?"),
+                theme.strong(),
             );
-            "Control".into()
+            lines.push(plain(String::new()));
+            for (i, network) in networks.iter().enumerate() {
+                let (mark, style) = if i == *selected {
+                    ("▸", theme.selected())
+                } else {
+                    (" ", theme.plain())
+                };
+                let text = format!("{mark} {}", clean(&network.to_string()));
+                lines.push(vec![Text(text, style)]);
+            }
+            lines.push(plain(String::new()));
+            let risk = dshub_core::session::SCAN_RISK;
+            long(&mut lines, risk, theme.role(Role::Warn));
+            "Query all addresses".into()
+        }
+        Dialog::Ports {
+            fields,
+            selected,
+            error,
+        } => {
+            for (i, (name, note)) in [
+                ("TCP", " data"),
+                ("UDP", " data and scan"),
+                ("Stream", " samples, over UDP"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                lines.push(vec![
+                    Text(left(name, 8), theme.plain()),
+                    Part::Field(&fields[i], 7, i == *selected),
+                    Text(note.into(), theme.weak()),
+                ]);
+            }
+            lines.push(plain(String::new()));
+            match error {
+                Some(e) => long(
+                    &mut lines,
+                    &format!("{} {}", glyph(Role::Error), clean(e)),
+                    theme.role(Role::Error),
+                ),
+                None => long(
+                    &mut lines,
+                    "For the scan and for an address with no port. An empty field gives the \
+                     default port.",
+                    theme.weak(),
+                ),
+            }
+            "Default ports".into()
         }
         Dialog::Profiles { selected } => {
             let page = area.height.saturating_sub(6).max(1) as usize;
@@ -473,10 +573,13 @@ fn start_lines<'a>(
             weak(note),
         ]
     };
-    let device = app.session.connection.as_ref().map(|c| clean(&c.ip));
+    // With no text, this is the address and the stream port of the session.
+    let device = app.stream_address(start).ok();
     let note = match device.filter(|_| start.address.text().trim().is_empty()) {
-        Some(ip) => format!(" {ip}, the connected device"),
-        None if start.address.text().is_empty() => " for example 192.168.1.10:2012".into(),
+        Some(address) => format!(" {address}, the connected device"),
+        None if start.address.text().is_empty() => {
+            format!(" for example 192.168.1.10:{}", app.session.ports.stream)
+        }
         None => String::new(),
     };
     let columns = if start.address.text().is_empty() {

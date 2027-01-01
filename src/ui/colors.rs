@@ -131,7 +131,7 @@ pub fn value_status(
             OutcomeStatus::Confirmed => None,
         };
         if let Some((role, icon)) = mark {
-            return Some((role, icon, o.label().to_string()));
+            return Some((role, icon, o.label()));
         }
     }
     let (role, label) = reading(connected, data, interval);
@@ -222,6 +222,7 @@ mod tests {
             sent_at: 0.,
             status,
             acked_at: None,
+            refusal: None,
         };
         let done = outcome(OutcomeStatus::Confirmed);
         assert!(value_status(true, Some(&data), Some(250), Some(&done)).is_none());
@@ -237,6 +238,12 @@ mod tests {
                 role
             );
         }
+        let refused = WriteOutcome {
+            refusal: Some(-10),
+            ..outcome(OutcomeStatus::Refused)
+        };
+        let words = value_status(true, Some(&data), None, Some(&refused)).unwrap();
+        assert_eq!(words.2, "Refused: the device does not permit this value");
         // Unread, stale and refused reads are marked, with words for hover.
         let (role, _, words) = value_status(true, None, None, None).unwrap();
         assert_eq!((role, words.as_str()), (Role::Idle, "Unread"));

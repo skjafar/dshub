@@ -1,12 +1,12 @@
 # DSHub Wire Protocol
 
-Protocol version **v0.2.4**, as implemented by the datastream firmware library 0.3.3.1. The library's version has four parts: the first three match the DSHub release that speaks the same protocol, and the fourth counts library-only changes that need no DSHub update.
+This is the protocol of the datastream firmware library **0.5.1.0**. DSHub needs library 0.5.0.0 or later. It does not block a device with an older library, but it does not support it: see [Compatibility notes](#compatibility-notes).
 
 This document describes what devices running the datastream library actually send and accept. It was written from the library sources (`datastream.h`, `datastream.c`, `dsRegisters.c`, `dsParameters.c`, `dsTCP.c`, `dsUDP.c`, `ds_default_config.h`). DSHub and the Python emulator follow it; [Compatibility notes](#compatibility-notes) lists firmware requirements and older library defects.
 
 All multi-byte fields are **little-endian** unless stated otherwise.
 
-A device with datastream library 0.4.0.0 can also send a continuous stream of samples over UDP. That is a separate protocol with its own port and version: see [Stream protocol](#stream-protocol).
+A device can also send a continuous stream of samples over UDP. That is a separate protocol with its own port and version: see [Stream protocol](#stream-protocol).
 
 ---
 
@@ -14,14 +14,16 @@ A device with datastream library 0.4.0.0 can also send a continuous stream of sa
 
 | Transport | Default port | Role |
 |-----------|--------------|------|
-| UDP | 2011 (`DS_UDP_PORT`) | Discovery and data, on the same socket |
-| TCP | 2009 (`DS_TCP_PORT`) | Data |
-| UDP | 2012 (`DS_STREAM_PORT`) | Optional sample stream, see [Stream protocol](#stream-protocol) |
-| TCP | 2013 (`DS_CLI_PORT`) | Optional text CLI (`DS_CLI_ENABLE`, off by default); not used by DSHub |
+| UDP | 22011 (`DS_UDP_PORT`) | Discovery and data, on the same socket |
+| TCP | 22009 (`DS_TCP_PORT`) | Data |
+| UDP | 22012 (`DS_STREAM_PORT`) | Optional sample stream, see [Stream protocol](#stream-protocol) |
+| TCP | 22013 (`DS_CLI_PORT`) | Optional text CLI (`DS_CLI_ENABLE`, off by default); not used by DSHub |
 
-Ports are build-time settings; the device reports its TCP and UDP data ports in its discovery response.
+Ports are build-time settings; the device reports its TCP and UDP data ports in its discovery response. Before library 0.5.1.0, the default ports were 2009, 2011, 2012 and 2013. In DSHub, the user can change the default ports for TCP, for UDP and discovery, and for the stream.
 
-**TCP** serves **one client at a time**; while one is connected, others are not served (FreeRTOS+TCP refuses them, ESP32 queues them until the current client leaves). The device reads exactly one frame per `recv()` call and does not reassemble frames: a read that returns fewer bytes than a frame is answered with `PACKET_SIZE_ERROR` and those bytes are discarded. Hosts must therefore send each request as one complete frame (DSHub sets `TCP_NODELAY` and writes whole frames) and wait for its response before sending the next. When the client disconnects, the device closes the socket and listens again.
+**TCP** serves **one client at a time**. The device accepts a second client, and then closes its connection with no reply, in approximately 50 ms (`DS_TCP_ACCEPT_POLL_MS`). Thus an open TCP connection does not show that the device serves the client: DSHub shows "Connected" only after the first reply. A client that connects again directly after its own close is served.
+
+The device joins the parts of a frame, and one receive can contain many requests. DSHub sends one request at a time, as a whole frame with `TCP_NODELAY`. If the network stops, the device can keep the old connection for some time, and it closes each new connection until then.
 
 **UDP** answers each datagram to the address and port it came from. A datagram is classified by its size:
 
@@ -98,8 +100,8 @@ The library declares `Value` as `u32`. DSHub handles it as `i32`; both carry the
 | Write register / parameter, success | Echo of the value written |
 | Write, refused | 0 |
 | `SYS_COMMAND` | Set by the command handler; 0 for built-in commands and on error |
-| `CONTROL_INTERFACE` | 0. datastream v0.2.4.1 and earlier leave the previous response's value |
-| `PACKET_SIZE_ERROR` | 0, with `Address` 0. datastream 0.3.3.0 and earlier do not update `Address`, so it repeats the previous response's |
+| `CONTROL_INTERFACE` | 0 |
+| `PACKET_SIZE_ERROR` | 0, with `Address` 0 |
 
 ### CRC-8 (optional)
 
@@ -114,7 +116,7 @@ Polynomial 0x07, initial value 0x00, no reflection, no final XOR, computed over 
 | 2 | `ds_type_WRITE_REGISTER` | Write `Value` to user register at `Address` | Yes |
 | 3 | `ds_type_READ_PARAMETER` | Read parameter at `Address` | No |
 | 4 | `ds_type_WRITE_PARAMETER` | Write `Value` to parameter at `Address` | Yes |
-| 5 | `ds_type_CONTROL_INTERFACE` | Take Control for the transport this request arrived on | — |
+| 5 | `ds_type_CONTROL_INTERFACE` | `Value` 0 releases Control. Each other value takes Control for the transport this request arrived on | — |
 | 6 | `ds_type_READ_SYSTEM_REGISTER` | Read library system register at `Address` | No |
 | 7 | `ds_type_WRITE_SYSTEM_REGISTER` | Always refused with `PERMISSION_ERROR` | — |
 | 8–99 | — | Reserved for the library. Like 100 and above, passed to the firmware's `dsProcessUserDefinedType()`, which answers `INPUT_TYPE_ERROR` unless the firmware handles them | — |
@@ -129,20 +131,21 @@ Polynomial 0x07, initial value 0x00, no reflection, no final XOR, computed over 
 |  2 | `WRITE_REGISTER_OK` | Register written |
 |  3 | `READ_PARAMETER_OK` | Parameter read |
 |  4 | `WRITE_PARAMETER_OK` | Parameter written |
-|  5 | `CONTROL_INTERFACE_OK` | Control taken |
+|  5 | `CONTROL_INTERFACE_OK` | Control taken or released |
 | -1 | `SYS_COMMAND_ERROR` | Unknown system command, or the command handler failed |
 | -2 | `INPUT_TYPE_ERROR` | Unknown operation type |
-| -3 | `PACKET_SIZE_ERROR` | Frame had the wrong length |
+| -3 | `PACKET_SIZE_ERROR` | Datagram had the wrong length (UDP) |
 | -4 | `ADDRESS_OUT_OF_RANGE_ERROR` | Address past the end of the addressed map |
 | -5 | `PERMISSION_ERROR` | Write to a read-only register, or `WRITE_SYSTEM_REGISTER` |
-| -6 | `CONTROL_INTERFACE_ERROR` | This transport does not hold Control (write or command), or Take Control came from an unregistered task |
+| -6 | `CONTROL_INTERFACE_ERROR` | This transport does not hold Control (write or command), Take Control came from an unregistered task, or a release came when nobody had Control |
 | -7 | `SYNTAX_ERROR` | Defined for the CLI; not sent on data frames by the library |
 | -8 | `PARAMETERS_ERROR` | Defined for the CLI; not sent on data frames by the library |
 | -9 | `CRC_ERROR` | CRC mismatch (only with `CRC8_ENABLE`). The reply's CRC byte and `Value` are not updated |
+| -10 | `VALUE_ERROR` | The firmware does not permit this value. Nothing is written |
 
 Every response with a negative status increments `DS_ERROR_COUNT` (when statistics are enabled).
 
-Checks are made in this order: Control first, then the address, then read-only protection. A write to a read-only register from a transport without Control therefore returns -6, not -5.
+Checks are made in this order: Control first, then the address, then read-only protection, then the value. A write to a read-only register from a transport without Control therefore returns -6, not -5.
 
 `tests/protocol-vectors.json` lists request and response frames; `cargo test --test conformance -- --ignored` replays them against the emulator, or against a device on a bench with `DSHUB_CONFORMANCE_ADDR=ip:port`. The vectors follow the library's behaviour, including its fixed `SYS_COMMAND` status.
 
@@ -152,8 +155,8 @@ Checks are made in this order: Control first, then the address, then read-only p
 
 Registers, parameters and system registers are three separate address spaces, each indexed from 0 in 32-bit words.
 
-- **User registers** (types 1 and 2): the first `DS_REGISTERS_READ_ONLY_COUNT` registers are read-only from the wire; the rest are read/write. Firmware updates read-only registers itself. A write to a read/write register in range, with Control, always succeeds and stores the value; the firmware's set callback sees it but cannot refuse it.
-- **Parameters** (types 3 and 4): all writable, and any value in range is stored. `READ_FLASH` and `WRITE_FLASH` load and store them.
+- **User registers** (types 1 and 2): the first `DS_REGISTERS_READ_ONLY_COUNT` registers are read-only from the wire; the rest are read/write. Firmware updates read-only registers itself. The firmware can refuse a value for a read/write register (`dsRegisterValidateCallback()`): the reply is then `VALUE_ERROR`, and the register keeps its value. By default, it accepts each value.
+- **Parameters** (types 3 and 4): all writable. The firmware can refuse a value (`dsParameterValidateCallback()`), as for registers. `READ_FLASH` and `WRITE_FLASH` load and store them.
 - **System registers** (types 6 and 7): owned by the library, read-only from the wire.
 
 The firmware's register and parameter layout is defined in its `ds_app_register_names.h` / `ds_app_parameter_names.h`; DSHub's map files must describe the same layout. Firmware may run callbacks on every register or parameter read and write.
@@ -173,11 +176,12 @@ The firmware's register and parameter layout is defined in its `ds_app_register_
 
 | Value | Interface |
 |-------|-----------|
-| 0 | `UNDECIDED` — nobody holds Control (power-on state) |
+| 0 | `UNDECIDED` — nobody holds Control (at power-on, and after a release) |
 | 1 | `TCP_DATASTREAM` |
 | 2 | `UDP_DATASTREAM` |
 | 101 | `TCP_CLI` (optional CLI) |
 | 102 | `USB` (example application interface) |
+| 103 | The control panel (SCE-CC) |
 | 100+ | Other application-defined interfaces |
 
 ---
@@ -186,9 +190,17 @@ The firmware's register and parameter layout is defined in its `ds_app_register_
 
 Control decides which interface may write and send system commands. Reads never need it.
 
-- **Take Control** (type 5) gives Control to the task that received the request: the TCP datastream task, the UDP datastream task, or another registered interface. The request's `Address` and `Value` are ignored. There is no request to release Control.
-- Control belongs to the **transport task, not to a connection or client**. It passes to another interface only when that interface sends Take Control. It is not released by a timeout or when a TCP client disconnects: a later TCP client inherits Control, and on UDP every sender shares it.
-- A request from a task that never registered (not normally reachable from the network) is refused with -6 and leaves `CONTROL_INTERFACE` at 0.
+- **Take Control** (type 5) gives Control to the task that received the request: the TCP datastream task, the UDP datastream task, or another registered interface. The `Value` must not be 0. DSHub sends 1 for TCP and 2 for UDP, but the transport decides who gets Control, not the value.
+- **Release Control** (type 5 with `Value` 0) sets `CONTROL_INTERFACE` to 0, also if a different interface has Control. If nobody has Control, the reply is -6.
+- **CAUTION: a library before 0.5.0.0 ignores the value, so a release takes Control there.** DSHub reads the owner after a release and tells the user if this occurred.
+- Control belongs to the **transport task, not to a client**. On TCP, it ends with the connection, and the next client must take Control itself. On UDP there is no connection: all UDP clients share one Control, and it stays until a release or until a different interface takes it.
+- A request from a task that never registered (not normally reachable from the network) is refused with -6 and changes nothing.
+
+How DSHub uses this:
+
+- DSHub holds Control only after its own Take Control on the present connection. On UDP, another client can have the same Control.
+- Before a release, DSHub reads the owner. If the owner changed, DSHub sends no release.
+- When DSHub disconnects or ends, it releases the Control that it took, on TCP and UDP. It waits at most 100 ms for this.
 
 ---
 
@@ -225,12 +237,12 @@ The bundled emulator implements this CNC catalogue:
 
 ## Connection Lifecycle
 
-1. **Discover** (optional) — UDP broadcast; collect responses for 5 s.
-2. **Connect** — TCP `connect()` to the TCP data port, or send datagrams to the UDP data port.
+1. **Discover** (optional) — UDP broadcast; collect responses for 5 s. A firewall on the computer can drop the replies, because they come from an address that got no request. The user can then start a scan that sends the request to each address of one network.
+2. **Connect** — TCP `connect()` to the TCP data port, or send datagrams to the UDP data port. DSHub then reads `CONTROL_INTERFACE`, and the first reply completes the connection.
 3. **Take Control** — send type 5 before any write or system command.
 4. **Read / Write** — types 1–4 and 6, one request at a time.
 5. **Heartbeat** — DSHub reads `CONTROL_INTERFACE` (type 6, address 2) every second to detect a lost device and to see whether another interface has taken Control.
-6. **Disconnect** — close the TCP socket or stop sending datagrams. Control stays with the transport task (see [Control](#control)).
+6. **Disconnect** — release Control, then close the TCP socket or stop sending datagrams (see [Control](#control)).
 
 DSHub sends all requests for a connection through one queue, so only one request is ever in flight.
 
@@ -240,11 +252,11 @@ DSHub sends all requests for a connection through one queue, so only one request
 
 ### Float values
 
-The 32-bit `Value` field carries IEEE 754 `float` values by bit pattern, not numeric conversion. An entry declared `float` in a map file is sent and received as its raw 32 bits. DSHub's implementation is `Entry::decode` / `Entry::encode` in [src/model.rs](src/model.rs); the emulator uses `struct.pack('<i', ...)` / `struct.unpack('<f', ...)`.
+The 32-bit `Value` field carries IEEE 754 `float` values by bit pattern, not numeric conversion. An entry declared `float` in a map file is sent and received as its raw 32 bits. DSHub's implementation is `Entry::decode` / `Entry::encode` in [crates/core/src/model.rs](crates/core/src/model.rs); the emulator uses `struct.pack('<i', ...)` / `struct.unpack('<f', ...)`.
 
 ### Map files
 
-Register and parameter names are defined in plain-text map files, not in the protocol. See [assets/maps/](assets/maps/) for examples and `parse_map` in [src/model.rs](src/model.rs) for the grammar. In a register map, the read-only section must match the firmware's `DS_REGISTERS_READ_ONLY_COUNT`; writes to read-only addresses return `PERMISSION_ERROR`.
+Register and parameter names are defined in plain-text map files, not in the protocol. See [assets/maps/](assets/maps/) for examples and `parse_map` in [crates/core/src/model.rs](crates/core/src/model.rs) for the grammar. In a register map, the read-only section must match the firmware's `DS_REGISTERS_READ_ONLY_COUNT`; writes to read-only addresses return `PERMISSION_ERROR`.
 
 ### Endianness
 
@@ -256,34 +268,34 @@ Every multi-byte field is little-endian, except the discovery IP address, which 
 
 The sample stream has its own document in the library: [stream-protocol.md](https://github.com/skjafar/datastream/blob/42e4912/docs/stream-protocol.md), protocol version 1. At this commit, it is on the library branch `ds/udp-streaming`. This document does not repeat it. The main facts:
 
-- The host sends DESCRIBE, SUBSCRIBE, RENEW, UNSUBSCRIBE and STATUS to UDP port 2012. The device sends the data to the address and the port of the subscriber.
+- The host sends DESCRIBE, SUBSCRIBE, RENEW, UNSUBSCRIBE and STATUS to UDP port 22012. The device sends the data to the address and the port of the subscriber.
 - A device has one subscriber at a time. The subscription ends if the host does not renew its lease.
 - A subscription does not need Control, and it does not use the TCP or UDP data connection.
 
-DSHub implements it in [src/backend/stream/](src/backend/stream/). `tests/stream-vectors.json` has byte vectors from the device core of the library.
+DSHub implements it in [crates/core/src/backend/stream/](crates/core/src/backend/stream/). `tests/stream-vectors.json` has byte vectors from the device core of the library.
 
 ---
 
 ## Compatibility notes
 
-DSHub v0.4.0 and the bundled emulator follow this document. Remaining limits and firmware requirements:
+DSHub and the bundled emulator follow this document. The emulator has the rules of library 0.3.3.1 also (`--library 0.3`). Remaining limits and firmware requirements:
 
 | Area | Library | DSHub | Effect |
 |------|---------|-------|--------|
-| `SYS_COMMAND` status in library v0.2.4.1 and earlier | `dsProcessPacket` does not copy the command's reply into the status, so the reply repeats the previous response's status. Fixed in datastream 0.3.3.0 | Requires status 0 or a negative code | On older firmware a command answered after a successful read or write is discarded as unmatched and reported with an unknown outcome. Update the firmware's library to 0.3.3.0 or later |
-| `CONTROL_INTERFACE` reply value in library v0.2.4.1 and earlier | Not written (stale); 0 from 0.3.3.0 | Ignores it and takes the new control state from the interface it requested | None |
+| Library before 0.5.1.0 | The default ports are 2009, 2011 and 2012 | Uses 22009, 22011 and 22012 | The scan does not find the device. Update the firmware, or change the default ports in DSHub |
+| Library before 0.5.0.0 | A release takes Control. Control stays after a TCP client leaves | Not supported | DSHub cannot release Control, and tells the user. Update the firmware |
+| Library before 0.3.5.0 | A second TCP client is refused or waits | Not supported | DSHub shows that the connection failed |
 | CRC-8 frames | Optional 9-byte frames | Not supported | Build firmware with `CRC8_ENABLE 0` |
 | System registers without statistics | `CONTROL_INTERFACE` moves to address 0 | Reads address 2 | Build firmware with `DS_STATS_ENABLE 1` |
-| TCP framing | No reassembly of split frames | Sends whole frames with `TCP_NODELAY`; the emulator reads frames as the library does | None |
 
 ---
 
 ## Reference
 
-- Firmware library: datastream 0.3.3.1 (`include/datastream.h`, `src/datastream.c`, `src/dsTCP.c`, `src/dsUDP.c`)
-- Rust constants: [src/backend/types.rs](src/backend/types.rs)
-- TCP/UDP communicator: [src/backend/communicator.rs](src/backend/communicator.rs)
-- Sample stream: [src/backend/stream/](src/backend/stream/)
-- Discovery scanner: [src/backend/scanner.rs](src/backend/scanner.rs)
+- Firmware library: datastream 0.5.1.0 (`include/datastream.h`, `src/datastream.c`, `src/dsTCP.c`, `src/dsUDP.c`)
+- Rust constants: [crates/core/src/backend/types.rs](crates/core/src/backend/types.rs)
+- TCP/UDP communicator: [crates/core/src/backend/communicator.rs](crates/core/src/backend/communicator.rs)
+- Sample stream: [crates/core/src/backend/stream/](crates/core/src/backend/stream/)
+- Discovery scanner: [crates/core/src/backend/scanner.rs](crates/core/src/backend/scanner.rs)
 - Python constants and the CNC catalogue: [emulator/dshub_emulator.py](emulator/dshub_emulator.py)
 - Emulator guide: [emulator/README.md](emulator/README.md)

@@ -1,0 +1,30 @@
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◆ Control held                CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────────────╮╭ Inspector ─────────────────╮
+│ Addr Name                             Value Unit        Last write ││CONTROLLER_STATE            │
+│    0 CONTROLLER_STATE                     2 READY    R             ││Address  0                  │
+│    1 MOTOR_X_ENCODER                 12 480 counts   R             ││Type     uint32_t           │
+│    2 MOTOR_Y_ENCODER                  -3215 counts   R             ││Access   read-only          │
+│    3 MOTOR_Z_ENCODER                    800 counts   R             ││Value    2                  │
+│    4 SPINDLE_RPM                       5998 RPM      R             ││READY — Homed and ready to  │
+│    5 SPINDLE_LOAD                        41 %        R             ││execute motion              │
+│    6 MOTOR_X_ENABLED                      1 Enabled  R             ││Raw      0x00000002         │
+│    7 MOTOR_Y_ENA╔ Control ═════════════════════════════════════════════════════╗:mm:ss           │
+│    8 MOTOR_Z_ENA║ Release Control of CNC-01?                                   ║                 │
+│    9 SPINDLE_ENA║                                                              ║te of the CNC    │
+│   10 MOTOR_X_SET║ This session then cannot write values or send commands until ║state machine.   │
+│   11 MOTOR_Y_SET║ it takes Control again.                                      ║ernally by       │
+│   12 MOTOR_Z_SET╚══════════════════════════════════════════════════════════════╝ead-only.        │
+│   13 SPINDLE_SPEED_SETPOINT            6000 RPM      RW            ││                            │
+│   14 JOG_DISTANCE                       100 counts   RW            ││    0  IDLE — Powered on, m…│
+│                                                                    ││    1  HOMING — Homing sequ…│
+│                                                                    ││    2  READY — Homed and re…│
+│                                                                    ││    3  RUNNING — Actively e…│
+│                                                                    ││    4  PAUSED — Motion paus…│
+│                                                                    ││    5  ERROR — Fault condit…│
+│                                                                    ││    6  E_STOP — Emergency s…│
+│                                                                    ││                            │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────╯
+
+ Enter Release Control  Esc Cancel
+

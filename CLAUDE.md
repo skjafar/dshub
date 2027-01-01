@@ -19,7 +19,7 @@ cargo run --locked -p dshub-tui -- 127.0.0.1  # DSHub in a terminal
 bash build.sh tui                             # static Linux program (needs the musl target)
 ```
 
-The emulator and rendering harness need free TCP 2009 / UDP 2011. The rendering harness is Linux-only and isolates application settings. Do not run smoke fixtures against physical devices.
+The emulator and rendering harness need free TCP 22009 / UDP 22011. The rendering harness is Linux-only and isolates application settings. Do not run smoke fixtures against physical devices.
 
 ## Engineering rules
 
@@ -65,7 +65,7 @@ Paths: a spec is in `docs/specs/<name>/<name>.md`. The tracker is `docs/specs/SP
 5. Ask the user before your commit, and commit only after the user approves. Make one commit for the finished spec, on your branch. Write the commit text in Simplified Technical English, with no tool names, vendor names or attribution lines.
 6. **Do not commit on `master` or `main`, do not merge, do not push.** Commit only on your own branch. When the orchestrator tells you that master moved, rebase your branch onto master in your worktree. The orchestrator does all merges and repairs the merge conflicts that remain at the merge.
 7. **Do not do release work:** no version numbers, tags, GitHub releases or changes to the `dshub-bin` AUR package. Only the orchestrator does release work.
-8. **The rig is shared.** The rig is the emulator ports (TCP 2009 and UDP 2011, used by the emulator test, the conformance test and `tests/native-smoke.sh`) and the physical devices on the network. Ask the orchestrator for the rig before you use it. Tell it when you stop. Never run smoke fixtures against physical devices.
+8. **The rig is shared.** The rig is the emulator ports (TCP 22009 and UDP 22011, used by the emulator test, the conformance test and `tests/native-smoke.sh`) and the physical devices on the network. Ask the orchestrator for the rig before you use it. Tell it when you stop. Never run smoke fixtures against physical devices.
 9. Ask the user directly for device actions (cable, power, network). Tell the orchestrator about the request too.
 10. Before you report a finished spec, run `cargo fmt --all --check`, `cargo test --locked --workspace` and `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`. With the rig, also run the checks in `docs/specs/REGRESSION.md` for the areas that you changed.
 11. Report to the orchestrator: at each finished target, at each decision for the user, when you are blocked, and when the spec is finished. **Blocked tests:** if a test cannot run because a feature is missing, record it in your spec as an open item and report it to the orchestrator. Do not drop the test.

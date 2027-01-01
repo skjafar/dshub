@@ -1557,6 +1557,8 @@ pub struct Preferences {
     pub time_span: f64,
     pub max_points: usize,
     pub log_settings: crate::types::LogSettings,
+    /// The ports for the scan and for an address with no port.
+    pub ports: crate::types::Ports,
     /// Devices connected to most recently, newest first.
     pub recent: Vec<RecentDevice>,
     /// Interface scale: 1 is the theme's own sizes.
@@ -1613,6 +1615,7 @@ impl Default for Preferences {
             time_span: 60.,
             max_points: 20000,
             log_settings: Default::default(),
+            ports: Default::default(),
             recent: vec![],
             scale: 1.,
             // Off by default: tables, dashboards and copied values all

@@ -1,0 +1,115 @@
+Present DSHub (0.4.0, ff0194b) with the emulator --library 0.5, 2026-12-30
+
+running 9 tests
+a_disconnect_releases_control --- FAILED
+a_refused_take_control_never_shows_as_held --- FAILED
+a_refused_value_shows_its_reason --- FAILED
+a_release_by_another_interface_is_not_a_take --- FAILED
+a_second_tcp_client_never_shows_as_connected --- FAILED
+a_second_udp_client_holds_control_only_after_its_own_take --- FAILED
+an_address_with_no_port_uses_the_new_ports --- FAILED
+the_control_panel_has_a_name --- FAILED
+the_scan_finds_a_device_on_the_new_port --- FAILED
+
+failures:
+
+---- a_disconnect_releases_control stdout ----
+
+thread 'a_disconnect_releases_control' panicked at crates/core/tests/library_rules.rs:193:9:
+assertion `left == right` failed: 127.0.0.1:22011
+  left: 2
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_refused_take_control_never_shows_as_held stdout ----
+
+thread 'a_refused_take_control_never_shows_as_held' panicked at crates/core/tests/library_rules.rs:166:5:
+Connected via TCP to 127.0.0.1:22009
+Take Control acknowledged (control_state=1)
+Control was taken by no interface. Writes and commands are disabled until you take it back.
+Control was taken by no interface. Writes and commands are disabled until you take it back.
+
+---- a_refused_value_shows_its_reason stdout ----
+
+thread 'a_refused_value_shows_its_reason' panicked at crates/core/tests/library_rules.rs:223:5:
+Connected via TCP to 127.0.0.1:22009
+Take Control acknowledged (control_state=1)
+Write to register 14 (0x000E) refused by the device: status=-10 (UNKNOWN)
+
+---- a_release_by_another_interface_is_not_a_take stdout ----
+
+thread 'a_release_by_another_interface_is_not_a_take' panicked at crates/core/tests/library_rules.rs:180:5:
+Connected via TCP to 127.0.0.1:22009
+Take Control acknowledged (control_state=1)
+Control was taken by no interface. Writes and commands are disabled until you take it back.
+Control was taken by no interface. Writes and commands are disabled until you take it back.
+
+---- a_second_tcp_client_never_shows_as_connected stdout ----
+
+thread 'a_second_tcp_client_never_shows_as_connected' panicked at crates/core/tests/library_rules.rs:209:5:
+assertion `left == right` failed: Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Reconnecting to 127.0.0.1:22009…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Reconnecting to 127.0.0.1:22009…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Reconnecting to 127.0.0.1:22009…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Reconnecting to 127.0.0.1:22009…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Connection restored. Take Control again before writing or sending commands.
+  left: 5
+ right: 0
+
+---- a_second_udp_client_holds_control_only_after_its_own_take stdout ----
+
+thread 'a_second_udp_client_holds_control_only_after_its_own_take' panicked at crates/core/tests/library_rules.rs:235:5:
+assertion failed: !second.held
+
+---- an_address_with_no_port_uses_the_new_ports stdout ----
+
+thread 'an_address_with_no_port_uses_the_new_ports' panicked at crates/core/tests/library_rules.rs:116:13:
+no result: TCP connect failed: Connection refused (os error 111)
+TCP connect failed: Connection refused (os error 111)
+
+---- the_control_panel_has_a_name stdout ----
+
+thread 'the_control_panel_has_a_name' panicked at crates/core/tests/library_rules.rs:242:5:
+assertion `left == right` failed
+  left: "another interface"
+ right: "the control panel"
+
+---- the_scan_finds_a_device_on_the_new_port stdout ----
+
+thread 'the_scan_finds_a_device_on_the_new_port' panicked at crates/core/tests/library_rules.rs:145:5:
+assertion `left == right` failed
+  left: []
+ right: [(22009, 22011)]
+
+
+failures:
+    a_disconnect_releases_control
+    a_refused_take_control_never_shows_as_held
+    a_refused_value_shows_its_reason
+    a_release_by_another_interface_is_not_a_take
+    a_second_tcp_client_never_shows_as_connected
+    a_second_udp_client_holds_control_only_after_its_own_take
+    an_address_with_no_port_uses_the_new_ports
+    the_control_panel_has_a_name
+    the_scan_finds_a_device_on_the_new_port
+
+test result: FAILED. 0 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.34s
+
+error: test failed, to rerun pass `-p dshub-core --test library_rules`
+
+real	0m44.346s
+user	0m30.762s
+sys	0m1.895s

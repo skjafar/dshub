@@ -6,7 +6,64 @@ use tokio::net::UdpSocket;
 
 use crate::types::*;
 
-pub async fn scan_devices(app: AppHandle) {
+/// The time between two requests of a scan of each address.
+const EACH_ADDRESS: Duration = Duration::from_millis(2);
+
+/// An IPv4 network of this computer with at most 254 addresses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network {
+    /// The name of the interface.
+    pub name: String,
+    ip: Ipv4Addr,
+    prefix: u8,
+}
+impl Network {
+    /// `None` for the loopback interface and for a network of a different size.
+    pub fn new(name: &str, ip: Ipv4Addr, netmask: Ipv4Addr) -> Option<Self> {
+        let prefix = u32::from(netmask).leading_ones() as u8;
+        let usable = (24..=30).contains(&prefix) && !ip.is_loopback();
+        usable.then(|| Self {
+            name: name.into(),
+            ip,
+            prefix,
+        })
+    }
+    /// The first address of the network, and the number of its addresses.
+    fn range(&self) -> (u32, u32) {
+        let size = 1 << (32 - self.prefix);
+        (u32::from(self.ip) & !(size - 1), size)
+    }
+    /// The addresses that a device can have.
+    pub fn hosts(&self) -> impl ExactSizeIterator<Item = Ipv4Addr> {
+        let (base, size) = self.range();
+        (1..size - 1).map(move |i| Ipv4Addr::from(base + i))
+    }
+}
+impl std::fmt::Display for Network {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let base = Ipv4Addr::from(self.range().0);
+        write!(f, "{} {base}/{}", self.name, self.prefix)
+    }
+}
+
+/// The networks for a scan of each address. A larger network is not in the
+/// list: the scan would send too many requests.
+pub fn networks() -> Vec<Network> {
+    let mut found: Vec<Network> = vec![];
+    for iface in get_if_addrs().unwrap_or_default() {
+        if let IfAddr::V4(v4) = &iface.addr {
+            let network = Network::new(&iface.name, v4.ip, v4.netmask);
+            found.extend(network.filter(|n| found.iter().all(|f| f.range() != n.range())));
+        }
+    }
+    found
+}
+
+/// Sends the discovery request to `port`, and reports each reply. The request
+/// goes to all devices of each network together, or to each address of
+/// `network`. A firewall can drop the reply to the first type: it comes from
+/// an address that got no request.
+pub async fn scan_devices(app: &AppHandle, port: u16, network: Option<&Network>) {
     // Build 5-byte discovery request: [magic LE 4 bytes][request cmd]
     let mut request = [0u8; 5];
     request[..4].copy_from_slice(&DS_DISCOVERY_MAGIC.to_le_bytes());
@@ -16,14 +73,12 @@ pub async fn scan_devices(app: AppHandle) {
         Ok(s) => s,
         Err(e) => {
             log::error!("Failed to bind discovery socket: {}", e);
-            app.emit(Event::ScanComplete);
             return;
         }
     };
 
     if let Err(e) = socket.set_broadcast(true) {
         log::error!("Failed to enable UDP broadcast: {}", e);
-        app.emit(Event::ScanComplete);
         return;
     }
 
@@ -35,7 +90,7 @@ pub async fn scan_devices(app: AppHandle) {
             for iface in interfaces {
                 own.push(iface.ip());
                 if let IfAddr::V4(v4) = iface.addr {
-                    if v4.ip.is_loopback() {
+                    if network.is_some() || v4.ip.is_loopback() {
                         continue;
                     }
 
@@ -49,7 +104,7 @@ pub async fn scan_devices(app: AppHandle) {
                         }
                     };
 
-                    let dest = SocketAddrV4::new(broadcast, DISCOVERY_PORT);
+                    let dest = SocketAddrV4::new(broadcast, port);
                     log::info!(
                         "Broadcasting discovery on {} ({}) → {}",
                         iface.name,
@@ -65,6 +120,15 @@ pub async fn scan_devices(app: AppHandle) {
         }
         Err(e) => {
             log::error!("Failed to enumerate network interfaces: {}", e);
+        }
+    }
+
+    if let Some(network) = network {
+        log::info!("Discovery request to each address of {network}");
+        for host in network.hosts() {
+            // Many addresses have no device, so an error is usual here.
+            let _ = socket.send_to(&request, (host, port)).await;
+            tokio::time::sleep(EACH_ADDRESS).await;
         }
     }
 
@@ -103,7 +167,6 @@ pub async fn scan_devices(app: AppHandle) {
     }
 
     log::info!("Discovery scan complete");
-    app.emit(Event::ScanComplete);
 }
 
 /// Parses a discovery reply received from `source`. The Device is reached at
@@ -220,14 +283,14 @@ mod tests {
 
     #[test]
     fn a_reply_is_reached_at_its_source_not_the_address_it_claims() {
-        let d = parse_discovery_response(&response([0; 6], 2009, 2011), from(66)).unwrap();
+        let d = parse_discovery_response(&response([0; 6], 22009, 22011), from(66)).unwrap();
         assert_eq!(d.ip_address, "10.0.0.66");
         assert_eq!(d.claimed_ip.as_deref(), Some("10.0.0.5"));
     }
 
     #[test]
     fn a_device_on_this_machine_claiming_loopback_is_reached_on_loopback() {
-        let mut reply = response([0; 6], 2009, 2011);
+        let mut reply = response([0; 6], 22009, 22011);
         reply[12..16].copy_from_slice(&[127, 0, 0, 1]);
         let own = [from(66)];
         let d = same_machine(parse_discovery_response(&reply, from(66)).unwrap(), &own);
@@ -240,9 +303,31 @@ mod tests {
     }
 
     #[test]
+    fn a_scan_of_each_address_is_only_for_a_small_network() {
+        let network = |ip: [u8; 4], mask: [u8; 4]| Network::new("eth0", ip.into(), mask.into());
+        let home = network([10, 1, 22, 101], [255, 255, 255, 0]).unwrap();
+        assert_eq!(home.to_string(), "eth0 10.1.22.0/24");
+        let hosts: Vec<_> = home.hosts().map(|h| h.to_string()).collect();
+        assert_eq!(hosts.len(), 254);
+        assert_eq!((&*hosts[0], &*hosts[253]), ("10.1.22.1", "10.1.22.254"));
+        let small = network([10, 0, 0, 6], [255, 255, 255, 252]).unwrap();
+        let hosts: Vec<_> = small.hosts().map(|h| h.to_string()).collect();
+        assert_eq!(hosts, ["10.0.0.5", "10.0.0.6"]);
+        for (ip, mask) in [
+            ([172, 17, 0, 1], [255, 255, 0, 0]),
+            ([10, 0, 0, 1], [255, 255, 254, 0]),
+            ([10, 0, 0, 1], [255; 4]),
+            ([127, 0, 0, 1], [255, 255, 255, 0]),
+        ] {
+            assert_eq!(network(ip, mask), None, "{ip:?}");
+        }
+    }
+
+    #[test]
     fn mac_address_precedes_the_reserved_field() {
-        let d = parse_discovery_response(&response([0x02, 0, 0, 0, 0, 0x01], 2009, 2011), from(5))
-            .unwrap();
+        let d =
+            parse_discovery_response(&response([0x02, 0, 0, 0, 0, 0x01], 22009, 22011), from(5))
+                .unwrap();
         assert_eq!(d.mac_address, "02:00:00:00:00:01");
         assert_eq!(d.ip_address, "10.0.0.5");
         assert_eq!(d.claimed_ip, None);

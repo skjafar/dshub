@@ -3,6 +3,7 @@ use crate::{
     model::*,
     poll,
     runtime::{AppHandle, Event},
+    scanner::{networks, Network},
     types::*,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -10,7 +11,10 @@ use tokio::sync::mpsc;
 
 #[derive(Debug, Clone)]
 pub enum Action {
-    Scan,
+    /// Finds the devices that listen on this UDP port.
+    Scan(u16),
+    /// The same, with a request to each address of this network.
+    ScanNetwork(Network, u16),
     /// Address, port, UDP.
     Connect(String, u16, bool),
     /// Address, port, UDP, attempts, delay between attempts (ms).
@@ -18,6 +22,8 @@ pub enum Action {
     /// Handled out of band: it cancels whatever the actor is doing.
     Disconnect,
     Control,
+    /// Releases the Control of this owner (a value of CONTROL_INTERFACE).
+    Release(i32),
     Read(Space, u16, String),
     Write(Space, u16, i32),
     Command(u16, i32),
@@ -29,7 +35,7 @@ impl Action {
     fn targets_connection(&self) -> bool {
         matches!(
             self,
-            Self::Control | Self::Read(..) | Self::Write(..) | Self::Command(..)
+            Self::Control | Self::Release(_) | Self::Read(..) | Self::Write(..) | Self::Command(..)
         )
     }
 }
@@ -47,15 +53,23 @@ pub struct WriteOutcome {
     /// When the device accepted the write; readings from then on show what
     /// it holds after the write.
     pub acked_at: Option<f64>,
+    /// The status of the device, if it refused the write or command.
+    pub refusal: Option<i16>,
 }
 impl WriteOutcome {
-    pub fn label(&self) -> &'static str {
-        match self.status {
+    pub fn label(&self) -> String {
+        let text = match self.status {
             OutcomeStatus::Sending => "Sending…",
             OutcomeStatus::Confirmed => "Confirmed",
-            OutcomeStatus::Refused => "Refused",
+            OutcomeStatus::Refused => return self.refused(),
             OutcomeStatus::Unknown => "No acknowledgement; outcome unknown",
-        }
+        };
+        text.into()
+    }
+    /// "Refused", with the reason if the device gave one.
+    fn refused(&self) -> String {
+        let reason = self.refusal.map(crate::communicator::refusal);
+        reason.map_or("Refused".into(), |r| format!("Refused: {r}"))
     }
 }
 /// A transient message shown over the workspace and kept in the Activity log.
@@ -109,10 +123,16 @@ pub struct Session {
     pub tx: mpsc::UnboundedSender<Action>,
     cancel: mpsc::UnboundedSender<()>,
     pub connection: Option<DeviceConnection>,
+    /// The device accepted the Take Control of this connection, and no reading
+    /// showed a different owner after it.
+    pub took_control: bool,
     /// Counts connections established, so views can act once per connection.
     pub connection_epoch: u64,
     pub devices: Vec<DiscoveredDevice>,
     pub scanning: bool,
+    /// The last scan found no device: the networks for a scan of each
+    /// address. The user selects one, because of the risk ([`SCAN_RISK`]).
+    pub unanswered: Option<Vec<Network>>,
     pub busy: bool,
     pub readings: BTreeMap<(Space, u16), RegisterData>,
     pub histories: BTreeMap<(Space, u16), VecDeque<[f64; 2]>>,
@@ -154,6 +174,12 @@ pub struct Session {
     /// Refuses Control, writes and commands. A program sets it once, at its
     /// start, for an operator who must only monitor.
     pub read_only: bool,
+    /// The ports when no address gives one, from the settings of the user.
+    pub ports: Ports,
+    /// The port of the last attempt to connect, if it was the default port.
+    default_port: Option<u16>,
+    /// The connection is lost, and the device closes each new one at once.
+    pub client_limit: bool,
 }
 impl Default for Session {
     fn default() -> Self {
@@ -226,9 +252,11 @@ impl Session {
             tx,
             cancel,
             connection: None,
+            took_control: false,
             connection_epoch: 0,
             devices: vec![],
             scanning: false,
+            unanswered: None,
             busy: false,
             readings: BTreeMap::new(),
             histories: BTreeMap::new(),
@@ -253,6 +281,9 @@ impl Session {
             writes: BTreeMap::new(),
             commands: BTreeMap::new(),
             read_only: false,
+            ports: Ports::default(),
+            default_port: None,
+            client_limit: false,
         }
     }
     /// Resolves the user's address to an endpoint. An explicit `host:port` wins;
@@ -285,12 +316,33 @@ impl Session {
             .find(|d| d.ip_address == address)
             .map(|d| if udp { d.udp_port } else { d.tcp_port })
             .filter(|p| *p != 0);
-        let default = if udp {
-            DEFAULT_UDP_PORT
-        } else {
-            DEFAULT_TCP_PORT
-        };
+        let default = self.ports.data(udp);
         Ok((address.to_string(), reported.unwrap_or(default)))
+    }
+    /// The address of a discovered device to store. It has a port only if this
+    /// is not the default port, so that the user can change the transport.
+    pub fn stored_address(&self, device: &DiscoveredDevice, udp: bool) -> String {
+        let (ip, port) = (
+            &device.ip_address,
+            if udp {
+                device.udp_port
+            } else {
+                device.tcp_port
+            },
+        );
+        if port == 0 || port == self.ports.data(udp) {
+            ip.clone()
+        } else {
+            format!("{ip}:{port}")
+        }
+    }
+    pub fn scan(&mut self) {
+        self.send(Action::Scan(self.ports.udp));
+    }
+    /// Sends the request to each address of `network`. Only after the user
+    /// saw [`SCAN_RISK`].
+    pub fn scan_network(&mut self, network: Network) {
+        self.send(Action::ScanNetwork(network, self.ports.udp));
     }
     /// Connects, then takes Control once the connection is up.
     pub fn connect_and_control(&mut self, address: &str, udp: bool) {
@@ -327,7 +379,7 @@ impl Session {
     pub fn send(&mut self, action: Action) {
         let controls = matches!(
             action,
-            Action::Control | Action::Write(..) | Action::Command(..)
+            Action::Control | Action::Release(_) | Action::Write(..) | Action::Command(..)
         );
         if self.read_only && controls {
             self.notice = "Read-only mode: Control, writes and commands are not possible".into();
@@ -346,6 +398,7 @@ impl Session {
                         sent_at: crate::communicator::now_ms(),
                         status: OutcomeStatus::Sending,
                         acked_at: None,
+                        refusal: None,
                     },
                 );
             }
@@ -356,12 +409,16 @@ impl Session {
                         sent_at: crate::communicator::now_ms(),
                         status: OutcomeStatus::Sending,
                         acked_at: None,
+                        refusal: None,
                     },
                 );
             }
+            // No write follows a release, also before the reply comes.
+            Action::Release(_) => self.took_control = false,
             Action::Disconnect => {
                 self.confirm = None;
                 self.connection = None;
+                self.took_control = false;
                 self.busy = false;
                 self.writes.clear();
                 self.commands.clear();
@@ -370,14 +427,18 @@ impl Session {
                 }
                 return;
             }
-            Action::Scan => {
+            Action::Scan(_) | Action::ScanNetwork(..) => {
                 self.scanning = true;
+                self.unanswered = None;
                 self.devices.clear();
             }
-            Action::Connect(..) | Action::AutoConnect(..) => {
+            Action::Connect(_, port, udp) | Action::AutoConnect(_, port, udp, ..) => {
+                self.default_port = (*port == self.ports.data(*udp)).then_some(*port);
+                self.client_limit = false;
                 self.busy = true;
                 self.confirm = None;
                 self.connection = None;
+                self.took_control = false;
                 self.writes.clear();
                 self.commands.clear();
                 self.readings.clear();
@@ -435,15 +496,112 @@ impl Session {
             .is_some_and(|c| c.connected && !c.reconnecting)
     }
     pub fn controlled(&self) -> bool {
-        self.connection.as_ref().is_some_and(|c| {
-            c.connected
-                && c.control_state
-                    == if c.interface_type == InterfaceType::Tcp {
-                        1
-                    } else {
-                        2
-                    }
+        self.took_control
+            && self
+                .connection
+                .as_ref()
+                .is_some_and(|c| c.connected && c.control_state == own_interface(c) as u32)
+    }
+    /// The interface that has Control, as a value of CONTROL_INTERFACE. 0: no
+    /// interface, or not connected.
+    pub fn control_owner(&self) -> i32 {
+        let c = self.connection.as_ref().filter(|_| self.connected());
+        c.map_or(0, |c| c.control_state as i32)
+    }
+    /// Whether all UDP clients of the device share the Control that this
+    /// connection can take: the device knows only the transport.
+    pub fn shares_control(&self) -> bool {
+        let c = self.connection.as_ref();
+        c.is_some_and(|c| c.interface_type == InterfaceType::Udp)
+    }
+    /// The question before a release, if a different client has Control.
+    pub fn release_question(&self) -> Option<String> {
+        let owner = self.control_owner();
+        (owner != 0 && !self.controlled()).then(|| {
+            format!(
+                "Release the Control of {}? It then cannot write or send commands until it \
+                 takes Control again.",
+                control_interface_name(owner)
+            )
         })
+    }
+    /// Releases Control, or asks first if a different client has it.
+    pub fn release_control(&mut self) {
+        let release = Action::Release(self.control_owner());
+        match self.release_question() {
+            Some(question) if !self.read_only => {
+                self.confirm_hold = false;
+                self.confirm = Some((question, release));
+            }
+            None if !self.controlled() => self.notice = "No interface has Control".into(),
+            _ => self.send(release),
+        }
+    }
+    /// Disconnects, and releases Control first. It blocks for at most 250 ms, so
+    /// use it only at the end of the program.
+    pub fn close(&mut self) {
+        if self.connection.is_none() && !self.busy {
+            return;
+        }
+        self.app.drain();
+        self.send(Action::Disconnect);
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(250);
+        while std::time::Instant::now() < end {
+            let mut events = self.app.drain().into_iter();
+            if events.any(|e| matches!(e, Event::Disconnected)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+    fn control_event(&mut self, event: ControlEvent) {
+        let status = |s: i16| format!("status {s}, {}", crate::communicator::status_name(s));
+        let (role, text) = match event {
+            ControlEvent::Taken => {
+                self.took_control = true;
+                return;
+            }
+            ControlEvent::Refused(s) => (
+                Role::Error,
+                format!("The device refused Take Control ({})", status(s)),
+            ),
+            ControlEvent::NoRelease(-6) => (
+                Role::Info,
+                "No interface had Control, so there was nothing to release".into(),
+            ),
+            ControlEvent::NoRelease(s) => (
+                Role::Error,
+                format!("The device refused the release of Control ({})", status(s)),
+            ),
+            ControlEvent::OwnerChanged(now) => (
+                Role::Warn,
+                format!(
+                    "DSHub did not release Control, because the owner changed: now {} has it",
+                    control_interface_name(now)
+                ),
+            ),
+            ControlEvent::Released { now, .. }
+                if self.connection.as_ref().map(own_interface) == Some(now) =>
+            {
+                (
+                    Role::Warn,
+                    "This device has an old datastream library, which cannot release Control. \
+                     The request gave Control to the transport of DSHub. DSHub needs library \
+                     0.5.0.0 or later."
+                        .into(),
+                )
+            }
+            ControlEvent::Released { owner, .. }
+                if self.connection.as_ref().map(own_interface) == Some(owner) =>
+            {
+                (Role::Ok, "Control released".into())
+            }
+            ControlEvent::Released { owner, .. } => (
+                Role::Ok,
+                format!("Control of {} released", control_interface_name(owner)),
+            ),
+        };
+        self.toast(role, text);
     }
     pub fn interest(&mut self, b: &Binding, p: &Profile, ms: u64) {
         if b.matches(p) {
@@ -765,8 +923,22 @@ impl Session {
                         self.devices.push(d);
                     }
                 }
-                Event::ScanComplete => self.scanning = false,
+                Event::ScanComplete => {
+                    self.scanning = false;
+                    self.unanswered = self.devices.is_empty().then(networks);
+                }
+                Event::Control(event) => self.control_event(event),
+                Event::ClientLimit => {
+                    self.client_limit = true;
+                    self.toast(
+                        Role::Warn,
+                        "The device closes each new connection. Possibly another client has it, or \
+                         the device did not yet end the old connection. DSHub continues to try.",
+                    );
+                }
                 Event::ConnectionStatus(c) => {
+                    self.took_control = false;
+                    self.client_limit = false;
                     if !c.connected {
                         self.confirm = None;
                         for outcome in self.writes.values_mut().chain(self.commands.values_mut()) {
@@ -781,19 +953,31 @@ impl Session {
                             "Connection restored. Take Control again before writing or sending commands.",
                         );
                     }
+                    if c.connected {
+                        self.default_port = None;
+                    }
                     if c.connected && !self.connected() {
                         self.connection_epoch += 1;
                     }
                     self.connection = Some(c);
                 }
                 Event::Disconnected => {
+                    self.client_limit = false;
+                    self.default_port = None;
                     self.connection = None;
                     self.readings.clear();
                 }
                 Event::Idle => self.busy = false,
                 Event::Error(error) => {
                     self.busy = false;
-                    self.toast(Role::Error, error);
+                    let text = match self.default_port.take() {
+                        // A device replied, so the port is correct.
+                        Some(port) if error != commands::CLIENT_LIMIT => {
+                            format!("{error}. {}", default_port_hint(port))
+                        }
+                        _ => error,
+                    };
+                    self.toast(Role::Error, text);
                 }
                 Event::Log(l) => {
                     // Problems also reach the log file for field reports.
@@ -814,8 +998,9 @@ impl Session {
                         self.toast(
                             Role::Error,
                             format!(
-                                "Command {} refused (status {})",
-                                response.command, response.status
+                                "Command {} refused: {}",
+                                response.command,
+                                crate::communicator::refusal(response.status)
                             ),
                         );
                     }
@@ -825,6 +1010,7 @@ impl Session {
                         } else {
                             OutcomeStatus::Refused
                         };
+                        outcome.refusal = (!response.valid).then_some(response.status);
                     }
                     self.command_responses.insert(response.command, response);
                 }
@@ -848,6 +1034,7 @@ impl Session {
                                 OutcomeStatus::Refused
                             };
                             outcome.acked_at = ack.valid.then_some(ack.timestamp);
+                            outcome.refusal = (!ack.valid).then_some(ack.status);
                         }
                     }
                     // Read the value back so every view shows what the Device
@@ -936,12 +1123,16 @@ impl Session {
                 c.control_state = r.value as u32;
             }
             if held && !self.controlled() {
+                self.took_control = false;
                 self.toast(
                     Role::Warn,
-                    format!(
-                        "Control was taken by {}. Writes and commands are disabled until you take it back.",
-                        control_interface_name(r.value)
-                    ),
+                    match r.value {
+                        0 => "Control was released: no interface has it now. Writes and commands are disabled until you take it again.".into(),
+                        n => format!(
+                            "Control was taken by {}. Writes and commands are disabled until you take it back.",
+                            control_interface_name(n)
+                        ),
+                    },
                 );
             }
         }
@@ -966,6 +1157,21 @@ impl Session {
 }
 
 const CONTROL_INTERFACE: u16 = 2;
+/// The value of CONTROL_INTERFACE when the transport of `c` has Control.
+fn own_interface(c: &DeviceConnection) -> i32 {
+    match c.interface_type {
+        InterfaceType::Tcp => 1,
+        InterfaceType::Udp => 2,
+    }
+}
+
+/// What to do when a device does not reply on the default port.
+fn default_port_hint(port: u16) -> String {
+    format!(
+        "DSHub used the default port {port}. If the device has a different port, type it after \
+         the address or change the default ports. An old device can need a firmware update."
+    )
+}
 
 /// PROTOCOL.md, Control Interface Values.
 pub fn control_interface_name(value: i32) -> &'static str {
@@ -975,14 +1181,37 @@ pub fn control_interface_name(value: i32) -> &'static str {
         2 => "a UDP datastream client",
         101 => "the TCP command line",
         102 => "USB",
+        103 => "the control panel",
         _ => "another interface",
     }
 }
 
+/// The same, short, for "Control: …" in a status line.
+pub fn control_interface_short(value: i32) -> String {
+    match value {
+        0 => "nobody".into(),
+        1 => "a TCP client".into(),
+        2 => "a UDP client".into(),
+        101 => "TCP command line".into(),
+        102 => "USB".into(),
+        103 => "control panel".into(),
+        _ => format!("interface {value}"),
+    }
+}
+
+/// After a scan with no reply.
+pub const SCAN_HINT: &str = "No device replied. A firewall on this computer can drop the replies.";
+/// Before a scan of each address.
+pub const SCAN_RISK: &str = "On a company or guest network, the administrator can see this as an \
+                             attack. Use it only on your own network, or with permission.";
+
 async fn run(a: &AppHandle, action: Action) -> Result<(), String> {
     let state = a.state();
     match action {
-        Action::Scan => commands::start_scan(a.clone(), state).await,
+        Action::Scan(port) => commands::start_scan(a.clone(), port, None, state).await,
+        Action::ScanNetwork(network, port) => {
+            commands::start_scan(a.clone(), port, Some(network), state).await
+        }
         Action::Connect(ip, port, udp) => {
             let result = connect(a, ip, port, udp).await;
             a.emit(Event::Idle);
@@ -1003,6 +1232,7 @@ async fn run(a: &AppHandle, action: Action) -> Result<(), String> {
             result
         }
         Action::Control => commands::take_control(state).await,
+        Action::Release(owner) => commands::release_control(owner, state).await,
         Action::Read(s, address, name) => match s {
             Space::Register => commands::read_register(address, name, state).await,
             Space::Parameter => commands::read_parameter(address, name, state).await,
@@ -1116,13 +1346,14 @@ mod tests {
         session.tx = tx;
         session.connection = Some(DeviceConnection {
             ip: "127.0.0.1".into(),
-            port: 2009,
+            port: 22009,
             interface_type: InterfaceType::Tcp,
             connected: true,
             reconnecting: false,
             control_state: 1,
             device_name: None,
         });
+        session.took_control = true;
         (session, rx)
     }
 
@@ -1132,12 +1363,13 @@ mod tests {
             Action::Control,
             Action::Write(Space::Register, 10, 1),
             Action::Command(14, 0),
+            Action::Release(1),
         ];
         let (mut session, mut rx) = controlled();
         for action in actions.clone() {
             session.send(action);
         }
-        assert_eq!(std::iter::from_fn(|| rx.try_recv().ok()).count(), 3);
+        assert_eq!(std::iter::from_fn(|| rx.try_recv().ok()).count(), 4);
         session.writes.clear();
         session.commands.clear();
         session.read_only = true;

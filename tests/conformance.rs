@@ -26,7 +26,7 @@ fn frame(request: &[serde_json::Value]) -> [u8; 8] {
 }
 
 #[test]
-#[ignore = "launches the Python emulator and binds TCP 2009 / UDP 2011"]
+#[ignore = "launches the Python emulator and binds TCP 22009 / UDP 22011"]
 fn emulator_conforms_to_protocol_vectors() {
     // A bench device is named explicitly; otherwise start the emulator.
     let bench = std::env::var("DSHUB_CONFORMANCE_ADDR").ok();
@@ -42,7 +42,7 @@ fn emulator_conforms_to_protocol_vectors() {
         std::thread::sleep(Duration::from_millis(800));
         emulator
     });
-    let address = bench.unwrap_or("127.0.0.1:2009".into());
+    let address = bench.unwrap_or("127.0.0.1:22009".into());
     let mut stream = TcpStream::connect(&address).expect("device TCP port");
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -50,7 +50,8 @@ fn emulator_conforms_to_protocol_vectors() {
     let vectors: serde_json::Value =
         serde_json::from_str(include_str!("protocol-vectors.json")).unwrap();
     let mut failures = vec![];
-    for vector in vectors["vectors"].as_array().unwrap() {
+    let list = |name: &str| vectors[name].as_array().unwrap().iter();
+    for vector in list("vectors").chain(list("vectors_0_5")) {
         let name = vector["name"].as_str().unwrap();
         stream
             .write_all(&frame(vector["request"].as_array().unwrap()))

@@ -23,9 +23,12 @@ impl Harness {
         let ctx = egui::Context::default();
         fonts::install(&ctx);
         theme::apply(&ctx, true);
+        let mut session = Session::new();
+        // The control state of the connection of a test decides.
+        session.took_control = true;
         Self {
             ctx,
-            session: Session::new(),
+            session,
             profile,
             pane: Pane::new(kind),
             prefs: Preferences::default(),
@@ -333,6 +336,7 @@ fn write_outcomes_wait_for_device_acknowledgement_and_preserve_refusal() {
         sent_at: now,
         status: OutcomeStatus::Sending,
         acked_at: None,
+        refusal: None,
     };
     h.session.writes.insert((Space::Register, 10), sending());
     h.session.app.emit(Event::WriteAck(ack(-5, now + 1.)));
@@ -374,6 +378,7 @@ fn write_outcomes_wait_for_device_acknowledgement_and_preserve_refusal() {
             sent_at: now - 6000.,
             status: OutcomeStatus::Sending,
             acked_at: None,
+            refusal: None,
         },
     );
     h.session.drain(&h.profile, &h.prefs);
@@ -384,11 +389,11 @@ fn write_outcomes_wait_for_device_acknowledgement_and_preserve_refusal() {
 }
 #[test]
 fn connection_endpoints_prefer_explicit_then_reported_ports() {
-    use crate::types::{DiscoveredDevice, DEFAULT_TCP_PORT, DEFAULT_UDP_PORT};
+    use crate::types::{DiscoveredDevice, Ports};
     let mut h = Harness::new(PaneKind::Registers);
     assert_eq!(
         h.session.endpoint("10.0.0.5", false).unwrap(),
-        ("10.0.0.5".into(), DEFAULT_TCP_PORT)
+        ("10.0.0.5".into(), 22009)
     );
     h.session.devices.push(DiscoveredDevice {
         ip_address: "10.0.0.5".into(),
@@ -408,10 +413,16 @@ fn connection_endpoints_prefer_explicit_then_reported_ports() {
         h.session.endpoint("[::1]:2009", false).unwrap(),
         ("::1".into(), 2009)
     );
-    assert_eq!(
-        h.session.endpoint("10.0.0.6", true).unwrap().1,
-        DEFAULT_UDP_PORT
-    );
+    assert_eq!(h.session.endpoint("10.0.0.6", true).unwrap().1, 22011);
+    // The user can change the default ports.
+    h.session.ports = Ports {
+        tcp: 2009,
+        udp: 2011,
+        stream: 2012,
+    };
+    assert_eq!(h.session.endpoint("10.0.0.6", false).unwrap().1, 2009);
+    assert_eq!(h.session.endpoint("10.0.0.6", true).unwrap().1, 2011);
+    assert_eq!(h.session.endpoint("10.0.0.5", true).unwrap().1, 3011);
     assert!(h.session.endpoint("10.0.0.5:0", false).is_err());
     assert!(h.session.endpoint("", false).is_err());
 }
@@ -537,7 +548,7 @@ fn changing_connections_cancels_old_write_confirmations() {
     ));
     h.session.send(Action::Connect(
         "127.0.0.1".into(),
-        crate::types::DEFAULT_TCP_PORT,
+        crate::types::Ports::default().tcp,
         false,
     ));
     assert!(h.session.confirm.is_none());
@@ -1647,6 +1658,7 @@ fn widgets_keep_their_size_and_width_while_writing() {
             sent_at: 0.,
             status: OutcomeStatus::Sending,
             acked_at: None,
+            refusal: None,
         },
     );
     let after = measure(&mut h);
@@ -1692,6 +1704,7 @@ fn write_fields_outline_unsent_refused_and_mismatched_values() {
         sent_at: now,
         status,
         acked_at,
+        refusal: None,
     };
     h.session
         .writes
@@ -1701,6 +1714,12 @@ fn write_fields_outline_unsent_refused_and_mismatched_values() {
         .writes
         .insert(key, outcome(OutcomeStatus::Refused, None));
     assert_eq!(role(&h, &state), Some(Role::Error), "refused");
+    h.session.writes.get_mut(&key).unwrap().refusal = Some(-10);
+    let note = attention(&h.session, &target, &state).unwrap().1;
+    assert!(
+        note.starts_with("Refused: the device does not permit this value. "),
+        "{note}"
+    );
     h.session
         .writes
         .insert(key, outcome(OutcomeStatus::Unknown, None));
@@ -1866,6 +1885,7 @@ fn bit_mask_dropdowns_rewrite_only_their_bits() {
             sent_at: now,
             status: session::OutcomeStatus::Confirmed,
             acked_at: Some(now + 1.),
+            refusal: None,
         },
     );
     h.click("Ref 2.5 V");
@@ -3805,4 +3825,414 @@ fn the_core_and_eframe_use_the_same_data_folder() {
     // The core must not use eframe. A different folder would hide the
     // Profiles, the recordings and the logs of the user.
     assert_eq!(dshub_core::storage_dir(), eframe::storage_dir("DSHub"));
+}
+
+/// A device with its own ports stays reachable after a restart, when the
+/// scan has not found it yet. TCP and UDP each keep their own port.
+#[test]
+fn a_device_of_the_scan_is_stored_with_its_own_port() {
+    let ctx = egui::Context::default();
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    desktop.session.devices = vec![crate::types::DiscoveredDevice {
+        ip_address: "10.0.0.5".into(),
+        board_name: "Own ports".into(),
+        mac_address: String::new(),
+        device_id: 1,
+        board_type: 1,
+        firmware_version: 1,
+        tcp_port: 3009,
+        udp_port: 3011,
+        claimed_ip: None,
+    }];
+    let click = |desktop: &mut Desktop, label: &str| {
+        click_text(&ctx, label, |ui| {
+            desktop.connection_panel(ui);
+        });
+    };
+    let after_restart = |desktop: &Desktop| {
+        let p = &desktop.saved.preferences;
+        super::session::Session::default()
+            .endpoint(&p.last_ip, p.udp)
+            .unwrap()
+    };
+    click(&mut desktop, "Own ports");
+    assert_eq!(after_restart(&desktop), ("10.0.0.5".into(), 3009));
+    click(&mut desktop, "UDP");
+    assert_eq!(after_restart(&desktop), ("10.0.0.5".into(), 3011));
+}
+
+/// The text that `draw` shows, with its position, after `events`.
+fn shown(
+    ctx: &egui::Context,
+    events: Vec<egui::Event>,
+    draw: impl FnMut(&mut egui::Ui),
+) -> Vec<(String, egui::Pos2)> {
+    shown_in(ctx, 1440., events, draw)
+}
+fn shown_in(
+    ctx: &egui::Context,
+    width: f32,
+    events: Vec<egui::Event>,
+    mut draw: impl FnMut(&mut egui::Ui),
+) -> Vec<(String, egui::Pos2)> {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(width, 900.),
+        )),
+        time: Some(ctx.input(|i| i.time) + 0.02),
+        events,
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| draw(ui));
+    });
+    output.textures_delta.clear();
+    let text = |shape: &egui::epaint::ClippedShape| match &shape.shape {
+        egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos + t.galley.size() / 2.)),
+        _ => None,
+    };
+    output.shapes.iter().filter_map(text).collect()
+}
+fn click_text(ctx: &egui::Context, label: &str, mut draw: impl FnMut(&mut egui::Ui)) {
+    shown(ctx, vec![], &mut draw);
+    let texts = shown(ctx, vec![], &mut draw);
+    let found = texts.iter().find(|t| t.0 == label);
+    let pos = found.unwrap_or_else(|| panic!("no {label}: {texts:?}")).1;
+    for pressed in [true, false] {
+        let events = vec![egui::Event::PointerMoved(pos), pointer_button(pos, pressed)];
+        shown(ctx, events, &mut draw);
+    }
+}
+
+/// The toolbar shows who can write, and releases the Control of a different
+/// interface only after a question that names it.
+#[test]
+fn the_toolbar_shows_and_releases_control() {
+    let ctx = egui::Context::default();
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    desktop.session.tx = tx;
+    let state = |desktop: &mut Desktop, udp: bool, owner: u32, took: bool| {
+        desktop.session.connection = Some(DeviceConnection {
+            ip: "127.0.0.1".into(),
+            port: 22009,
+            interface_type: if udp {
+                InterfaceType::Udp
+            } else {
+                InterfaceType::Tcp
+            },
+            connected: true,
+            reconnecting: false,
+            control_state: owner,
+            device_name: None,
+        });
+        desktop.session.took_control = took;
+        shown(&ctx, vec![], |ui| desktop.chrome(ui));
+        let texts = shown(&ctx, vec![], |ui| desktop.chrome(ui));
+        let shows = |part: &str| texts.iter().any(|t| t.0.contains(part));
+        (
+            shows("Control held"),
+            shows("shared on UDP"),
+            shows("Take control"),
+            shows("Release control"),
+        )
+    };
+    // Nobody, this session, a UDP client while this session did not take it.
+    assert_eq!(
+        state(&mut desktop, false, 0, false),
+        (false, false, true, false)
+    );
+    assert_eq!(
+        state(&mut desktop, false, 1, true),
+        (true, false, false, true)
+    );
+    assert_eq!(
+        state(&mut desktop, true, 2, true),
+        (true, true, false, true)
+    );
+    assert_eq!(
+        state(&mut desktop, true, 2, false),
+        (false, false, true, true)
+    );
+    let sent = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<Action>| {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .filter(|a| matches!(a, Action::Release(_) | Action::Control))
+            .collect::<Vec<_>>()
+    };
+    sent(&mut rx);
+
+    // USB has Control: a question first. Cancel sends nothing.
+    state(&mut desktop, false, 102, false);
+    for (button, count) in [("Cancel", 0), ("Confirm", 1)] {
+        click_text(&ctx, "Release control", |ui| desktop.chrome(ui));
+        assert!(sent(&mut rx).is_empty());
+        let question = desktop.session.confirm.clone().expect("a question").0;
+        assert!(question.contains("USB"), "{question}");
+        click_text(&ctx, button, |ui| {
+            confirm_modal(ui.ctx(), &mut desktop.session)
+        });
+        assert!(desktop.session.confirm.is_none());
+        let sent = sent(&mut rx);
+        assert_eq!(sent.len(), count);
+        assert!(sent.iter().all(|a| matches!(a, Action::Release(102))));
+    }
+
+    // The own Control needs no question.
+    state(&mut desktop, false, 1, true);
+    click_text(&ctx, "Release control", |ui| desktop.chrome(ui));
+    assert!(matches!(sent(&mut rx)[..], [Action::Release(1)]));
+    assert!(!desktop.session.controlled());
+}
+
+/// The program of `the_end_of_the_program_releases_control`: the application
+/// with Control and no window. It waits for SIGTERM, or it closes.
+#[cfg(unix)]
+#[test]
+#[ignore = "a part of the_end_of_the_program_releases_control"]
+fn a_program_with_control() {
+    let Ok(mode) = std::env::var("DSHUB_TEST_END") else {
+        return;
+    };
+    let mut app = App::new(&eframe::CreationContext::_new_kittest(
+        egui::Context::default(),
+    ));
+    app.release_on_sigterm();
+    let udp = mode.starts_with("udp");
+    let mut desktop = App::lock(&app.desktop);
+    desktop.session.connect_and_control("127.0.0.1", udp);
+    while !desktop.session.controlled() {
+        desktop.intake();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    drop(desktop);
+    println!("READY");
+    if mode.ends_with("term") {
+        std::thread::sleep(std::time::Duration::from_secs(20));
+    }
+    eframe::App::on_exit(&mut app, None);
+}
+
+/// T9 of the spec datastream-0-5-1, for the desktop program.
+#[cfg(unix)]
+#[test]
+#[ignore = "launches the Python emulator and binds TCP 22009 / UDP 22011"]
+fn the_end_of_the_program_releases_control() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+    struct Stop(std::process::Child);
+    impl Drop for Stop {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let _emulator = Stop(
+        Command::new("python3")
+            .args(["-u", "emulator/dshub_emulator.py", "--local"])
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("Python emulator"),
+    );
+    std::thread::sleep(Duration::from_secs(1));
+    let owner = || {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let timeout = Some(Duration::from_secs(1));
+        socket.set_read_timeout(timeout).unwrap();
+        let request = [6, 0, 2, 0, 0, 0, 0, 0];
+        socket.send_to(&request, "127.0.0.1:22011").unwrap();
+        let mut reply = [0; 8];
+        socket.recv(&mut reply).expect("a reply");
+        reply[4]
+    };
+    for (mode, own) in [
+        ("tcp-term", 1),
+        ("tcp-close", 1),
+        ("udp-term", 2),
+        ("udp-close", 2),
+    ] {
+        let test = "ui::tests::a_program_with_control";
+        let mut program = Stop(
+            Command::new(std::env::current_exe().unwrap())
+                .args([test, "--exact", "--ignored", "--nocapture"])
+                .env("DSHUB_TEST_END", mode)
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        let out = BufReader::new(program.0.stdout.take().unwrap());
+        let mut lines = out.lines().map_while(Result::ok);
+        assert!(lines.any(|l| l.contains("READY")), "{mode}: no Control");
+        let start = Instant::now();
+        if mode.ends_with("term") {
+            assert_eq!(owner(), own, "{mode}");
+            let pid = program.0.id().to_string();
+            let kill = Command::new("kill").args(["-TERM", &pid]).status();
+            assert!(kill.unwrap().success());
+        }
+        let status = program.0.wait().unwrap();
+        let time = start.elapsed();
+        assert_eq!(owner(), 0, "{mode}");
+        assert!(time < Duration::from_millis(500), "{mode}: {time:?}");
+        // The parent of the program sees the usual reason.
+        let signal = mode.ends_with("term").then_some(15);
+        assert_eq!(status.signal(), signal, "{mode}");
+    }
+}
+
+/// The toolbar names the interface that has Control, beside the buttons that
+/// change it.
+#[test]
+fn the_toolbar_names_the_owner_of_control() {
+    let ctx = egui::Context::default();
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    for (udp, owner, took, name) in [
+        (false, 0, false, "Control: nobody"),
+        (false, 1, true, "Control held"),
+        (true, 2, true, "Control held (shared on UDP)"),
+        (true, 2, false, "Control: a UDP client"),
+        (false, 1, false, "Control: a TCP client"),
+        (false, 101, false, "Control: TCP command line"),
+        (false, 102, false, "Control: USB"),
+        (false, 103, false, "Control: control panel"),
+        (false, 77, false, "Control: interface 77"),
+    ] {
+        desktop.session.connection = Some(DeviceConnection {
+            ip: "192.168.100.100".into(),
+            port: 22009,
+            interface_type: if udp {
+                InterfaceType::Udp
+            } else {
+                InterfaceType::Tcp
+            },
+            connected: true,
+            reconnecting: false,
+            control_state: owner,
+            device_name: None,
+        });
+        desktop.session.took_control = took;
+        shown(&ctx, vec![], |ui| desktop.chrome(ui));
+        let texts = shown(&ctx, vec![], |ui| desktop.chrome(ui));
+        let x = |label: &str| {
+            let found = texts.iter().find(|t| t.0.ends_with(label));
+            found.unwrap_or_else(|| panic!("no {label}: {texts:?}")).1.x
+        };
+        let button = if took {
+            "Release control"
+        } else {
+            "Take control"
+        };
+        assert!(x("Disconnect") < x(name) && x(name) < x(button));
+        // Nothing is between the owner and the button.
+        let between = |t: &&(String, egui::Pos2)| t.1.x > x(name) && t.1.x < x(button);
+        assert_eq!(texts.iter().filter(between).count(), 0, "{name}: {texts:?}");
+    }
+}
+
+/// In a small window, the longest Control group does not cover the buttons at
+/// the right side.
+#[test]
+fn the_control_group_has_room_in_a_small_window() {
+    let ctx = egui::Context::default();
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    desktop.session.connection = Some(DeviceConnection {
+        ip: "192.168.100.100".into(),
+        port: 22009,
+        interface_type: InterfaceType::Udp,
+        connected: true,
+        reconnecting: false,
+        control_state: 101,
+        device_name: None,
+    });
+    for width in [950., 1150., 1339., 1340., 1440.] {
+        shown_in(&ctx, width, vec![], |ui| desktop.chrome(ui));
+        let texts = shown_in(&ctx, width, vec![], |ui| desktop.chrome(ui));
+        let at = |label: &str| texts.iter().find(|t| t.0 == label).unwrap().1;
+        let (release, profile) = (at("Release control"), at("PROFILE"));
+        let one_row = (release.y - profile.y).abs() < 10.;
+        // Half of the button and of the caption, and a gap.
+        assert!(
+            !one_row || release.x + 90. < profile.x,
+            "{width}: {texts:?}"
+        );
+        assert!(release.x + 60. < width, "{width}");
+        assert_eq!(one_row, width >= 1340., "{width}");
+    }
+}
+
+/// F11: after a scan with no reply, only the second button, below the risk,
+/// starts a scan of each address.
+#[test]
+fn a_scan_of_each_address_needs_an_answer() {
+    use crate::scanner::Network;
+    let ctx = egui::Context::default();
+    let app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    let mut desktop = App::lock(&app.desktop);
+    let mask = [255, 255, 255, 0].into();
+    let networks: Vec<_> = [("eth0", [10, 9, 8, 7]), ("wlan0", [10, 9, 7, 7])]
+        .map(|(name, ip)| Network::new(name, ip.into(), mask).unwrap())
+        .into();
+    let show = |desktop: &mut Desktop, events| {
+        shown_in(&ctx, 460., events, |ui| {
+            desktop.connection_panel(ui);
+        })
+    };
+    let click = |pos: egui::Pos2, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    let press = |desktop: &mut Desktop, label: &str| {
+        show(desktop, vec![]);
+        let texts = show(desktop, vec![]);
+        let found = texts.iter().find(|t| t.0 == label);
+        let pos = found.unwrap_or_else(|| panic!("{label}: {texts:?}")).1;
+        show(desktop, vec![egui::Event::PointerMoved(pos)]);
+        show(desktop, vec![click(pos, true)]);
+        show(desktop, vec![click(pos, false)]);
+        let texts = show(desktop, vec![]);
+        texts
+            .into_iter()
+            .map(|t| t.0)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    desktop.session.tx = tx;
+    desktop.session.unanswered = Some(networks.clone());
+    let text = press(&mut desktop, "Query all addresses…");
+    assert!(text.contains("the administrator can see this"), "{text}");
+    assert!(!desktop.session.scanning);
+    let text = press(&mut desktop, "Cancel");
+    assert!(!text.contains("the administrator") && text.contains(SCAN_HINT));
+    press(&mut desktop, "Query all addresses…");
+    press(&mut desktop, "wlan0 10.9.7.0/24");
+    assert_eq!(desktop.scan_network, Some(1));
+    assert!(
+        rx.try_recv().is_err(),
+        "nothing is sent before the last button"
+    );
+    press(&mut desktop, "Query 254 addresses");
+    let sent = rx.try_recv();
+    assert!(
+        matches!(&sent, Ok(Action::ScanNetwork(n, 22011)) if *n == networks[1]),
+        "{sent:?}"
+    );
+    assert!(desktop.session.scanning);
+
+    desktop.session.scanning = false;
+    desktop.scan_network = Some(0);
+    desktop.session.unanswered = Some(vec![]);
+    let texts = shown_in(&ctx, 460., vec![], |ui| {
+        desktop.connection_panel(ui);
+    });
+    assert!(texts.iter().all(|t| !t.0.contains("all addresses")));
+    assert_eq!(desktop.scan_network, None);
 }

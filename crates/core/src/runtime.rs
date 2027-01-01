@@ -1,7 +1,8 @@
 //! In-process event bridge. Device I/O runs on Tokio; egui never waits on it.
 use crate::commands::AppState;
 use crate::types::{
-    CommandResponse, DeviceConnection, DiscoveredDevice, LogEntry, RegisterData, WriteAck,
+    CommandResponse, ControlEvent, DeviceConnection, DiscoveredDevice, LogEntry, RegisterData,
+    WriteAck,
 };
 use std::{
     collections::VecDeque,
@@ -23,12 +24,15 @@ pub enum Event {
     /// A connect attempt finished, successfully or not.
     Idle,
     Error(String),
+    /// During a reconnect, the device closes each new TCP connection at once.
+    ClientLimit,
     Log(LogEntry),
     Register(RegisterData),
     Parameter(RegisterData),
     SysRegister(RegisterData),
     WriteAck(WriteAck),
     CommandResponse(CommandResponse),
+    Control(ControlEvent),
 }
 impl Event {
     /// Telemetry that a newer event supersedes; everything else is a state transition.

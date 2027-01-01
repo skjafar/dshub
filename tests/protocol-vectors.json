@@ -17,5 +17,18 @@
     { "name": "A command after a read answers SYS_COMMAND_OK, not the read's status", "request": [0, 16, 0], "response": [0, 16, null] },
     { "name": "An unknown command code is refused", "request": [0, 64999, 0], "response": [-1, 64999, null] },
     { "name": "An unknown operation type is refused", "request": [42, 0, 0], "response": [-2, 0, null] }
+  ],
+  "about_0_5": "These vectors need datastream library 0.5.0.0 or later, and a device that refuses a negative JOG_DISTANCE (-10, from 0.3.4.0). They run after the others, on the same connection.",
+  "vectors_0_5": [
+    { "name": "Value 0 releases Control", "request": [5, 0, 0], "response": [5, 0, 0] },
+    { "name": "Nobody has Control", "request": [6, 2, 0], "response": [1, 2, 0] },
+    { "name": "A write after a release is refused", "request": [2, 14, 5], "response": [-6, 14, 0] },
+    { "name": "A command after a release is refused", "request": [0, 16, 0], "response": [-6, 16, 0] },
+    { "name": "A release is refused when nobody has Control", "request": [5, 0, 0], "response": [-6, 0, 0] },
+    { "name": "Each value other than 0 takes Control", "request": [5, 0, 2], "response": [5, 0, 0] },
+    { "name": "Control belongs to the transport, not to the value", "request": [6, 2, 0], "response": [1, 2, 1] },
+    { "name": "The device refuses the value", "request": [2, 14, -1], "response": [-10, 14, 0] },
+    { "name": "A refused value is not stored", "request": [1, 14, 0], "response": [1, 14, 100] },
+    { "name": "Release Control", "request": [5, 0, 0], "response": [5, 0, 0] }
   ]
 }

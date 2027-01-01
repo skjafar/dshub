@@ -14,11 +14,18 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
 ## Device communication (`crates/core/src/backend/`, `crates/core/src/session.rs`, `emulator/`)
 
-These checks need the rig (free TCP 2009 and UDP 2011):
+These checks need the rig (free TCP 22009 and UDP 22011):
 
 ```sh
 cargo test --locked --test emulator -- --ignored
 cargo test --locked --test conformance -- --ignored
+```
+
+The rules of the datastream library (ports, Control, second client, reconnect, refused values) and the release at the end of the program need no rig. Each test has its own isolated network:
+
+```sh
+docs/specs/scripts/library_rules.sh   # 2 min: 20 tests; one of them stops its network for 90 s
+unshare -rn sh -c "ip link set lo up; cargo test --locked -p dshub --lib the_end_of_the_program_releases_control -- --ignored"
 ```
 
 ## Sample stream (`crates/core/src/backend/stream/`, `src/ui/stream_pane.rs`)
@@ -56,7 +63,7 @@ python3 $S/tui_terminals.py $T                               # 10 s: tmux and a 
 
 ## Interface areas
 
-These smoke scenes need the rig. Run the scenes of each changed area with `bash tests/native-smoke.sh <scenes>`, and look at the screenshots.
+These smoke scenes need the rig, or an isolated network: `unshare -rn sh -c "ip link set lo up; bash tests/native-smoke.sh"` after the build. Run the scenes of each changed area with `bash tests/native-smoke.sh <scenes>`, and look at the screenshots.
 
 | Area | Scenes |
 |---|---|

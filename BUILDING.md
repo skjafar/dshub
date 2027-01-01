@@ -36,7 +36,7 @@ The CI workflow checks all three desktop platforms, runs the emulator and protoc
 cargo test --locked --test emulator -- --ignored
 ```
 
-This starts and stops the bundled Python emulator. Python 3 and free local TCP port 2009 / UDP port 2011 are required. The test covers both transports, control, reads/writes, float representation, command acknowledgements, refused writes and polling.
+This starts and stops the bundled Python emulator. Python 3 and free local TCP port 22009 / UDP port 22011 are required. The test covers both transports, control, reads/writes, float representation, command acknowledgements, refused writes and polling.
 
 ```sh
 cargo test --locked --test conformance -- --ignored

@@ -1,0 +1,48 @@
+FAIL a_tcp_device_with_no_reply_never_shows_as_connected
+thread 'a_tcp_device_with_no_reply_never_shows_as_connected' (250352) panicked at crates/core/tests/library_rules.rs:370:5:
+assertion `left == right` failed: Connected via TCP to 127.0.0.1:45731
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+FAIL a_refused_value_shows_its_reason
+thread 'a_refused_value_shows_its_reason' (250360) panicked at crates/core/tests/library_rules.rs:310:5:
+Connected via TCP to 127.0.0.1:22009
+Take Control acknowledged
+Write to register 14 (0x000E) refused by the device: status=-10 (UNKNOWN)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+FAIL a_reconnect_continues_with_longer_delays
+thread 'a_reconnect_continues_with_longer_delays' (250362) panicked at crates/core/tests/library_rules.rs:352:5:
+assertion `left == right` failed: Connected via TCP to 127.0.0.1:38195
+TCP connection closed by the device
+Reconnecting to 127.0.0.1:38195…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:38195
+TCP connection closed by the device
+FAIL a_second_tcp_client_never_shows_as_connected
+thread 'a_second_tcp_client_never_shows_as_connected' (250351) panicked at crates/core/tests/library_rules.rs:293:5:
+assertion `left == right` failed: Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+Reconnecting to 127.0.0.1:22009…
+Connection restored. Take Control again before writing or sending commands.
+Connected via TCP to 127.0.0.1:22009
+TCP read error: Connection reset by peer (os error 104)
+FAIL dshub_connects_again_after_30_s_without_a_network
+thread 'dshub_connects_again_after_30_s_without_a_network' (250355) panicked at crates/core/tests/library_rules.rs:407:5:
+assertion failed: client.session.connected() && !client.session.controlled()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    dshub_connects_again_after_30_s_without_a_network
+FAIL dshub_connects_again_after_90_s_without_a_network
+thread 'dshub_connects_again_after_90_s_without_a_network' (250357) panicked at crates/core/tests/library_rules.rs:407:5:
+assertion failed: client.session.connected() && !client.session.controlled()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    dshub_connects_again_after_90_s_without_a_network

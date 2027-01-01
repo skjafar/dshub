@@ -1,4 +1,4 @@
- DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                                                                                                                  CNC Motor Controller
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◇ Control: nobody                                                                                                                 CNC Motor Controller
   1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
 ╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────╔ Help ══════════════════════════════════════════════════════════════════════╗──────────────────────────────╮╭ Inspector ─────────────────╮
 │ Addr Name                              Value Unit        La║ 1 to 8         Registers, Parameters, System, Commands, Plot, Dashboard,   ║                              ││CONTROLLER_STATE            │
@@ -6,7 +6,7 @@
 │    1 MOTOR_X_ENCODER                  12 480 counts   R    ║ Tab            The next view                                               ║                              ││Type     uint32_t           │
 │    2 MOTOR_Y_ENCODER                   -3215 counts   R    ║ D              Devices and connections                                     ║                              ││Access   read-only          │
 │    3 MOTOR_Z_ENCODER                     800 counts   R    ║ P              Select a Profile                                            ║                              ││Value    2                  │
-│    4 SPINDLE_RPM                        5998 RPM      R    ║ C              Take Control (it asks first)                                ║                              ││READY — Homed and ready to  │
+│    4 SPINDLE_RPM                        5998 RPM      R    ║ C              Take or release Control (it asks first)                     ║                              ││READY — Homed and ready to  │
 │    5 SPINDLE_LOAD                         41 %        R    ║ Esc            Clear: remove the filter, or remove a message               ║                              ││execute motion              │
 │    6 MOTOR_X_ENABLED                       1 Enabled  R    ║ R              Start or stop a recording                                   ║                              ││Raw      0x00000002         │
 │    7 MOTOR_Y_ENABLED                       1 Enabled  R    ║ Q, Ctrl+C      Quit                                                        ║                              ││Read at  hh:mm:ss           │
@@ -53,8 +53,8 @@
 │                                                            ║                                                                            ║                              ││                            │
 │                                                            ║ Connect:                                                                   ║                              ││                            │
 │                                                            ║ S              Scan the network                                            ║                              ││                            │
+│                                                            ║ A              If no device replied: query all addresses of a network      ║                              ││                            │
 │                                                            ║ I              Go to the address box. Up in the first line also does this  ║                              ││                            │
-│                                                            ║ Tab            In the box: the next field. Enter connects                  ║                              ││                            │
 ╰────────────────────────────────────────────────────────────╚════════════════════════════════════════════════════════════════════════════╝──────────────────────────────╯╰────────────────────────────╯
 
  ↑↓ Move  Esc Close

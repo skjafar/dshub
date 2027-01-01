@@ -3,8 +3,6 @@
 //! Each datagram has one message. All fields are little-endian. A datagram
 //! from the network can have any content, so each read checks the length.
 
-/// The UDP port of a device, if the user gives no other port.
-pub const DEFAULT_PORT: u16 = 2012;
 /// The longest datagram that a device sends, in bytes.
 pub const MAX_DATAGRAM: usize = 1472;
 /// The highest decimation of a SUBSCRIBE request.

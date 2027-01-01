@@ -1,10 +1,9 @@
 use crate::runtime::{AppHandle, Event};
-use std::sync::OnceLock;
+use std::sync::{atomic::Ordering, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
-use tokio::sync::mpsc;
-use tokio::time::timeout;
+use tokio::sync::{mpsc, oneshot};
 
 use crate::types::*;
 
@@ -18,6 +17,30 @@ pub struct DeviceRequest {
     pub origin: Origin,
     /// Set by a poll task so it never has two reads of one address waiting.
     pub in_flight: Option<InFlight>,
+    pub control: ControlStep,
+}
+
+/// The step of a change of Control that a request belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlStep {
+    None,
+    /// Releases the Control of this owner, if it still has it.
+    Release(i32),
+    /// Reads the owner after the release of this owner.
+    Released(i32),
+}
+
+/// Reads CONTROL_INTERFACE.
+pub fn owner_request(control: ControlStep) -> DeviceRequest {
+    DeviceRequest {
+        packet: make_read_packet(CMD_READ_SYS_REG, 2),
+        command: CMD_READ_SYS_REG,
+        address: 2,
+        name: Some("CONTROL_INTERFACE".into()),
+        origin: Origin::Heartbeat,
+        in_flight: None,
+        control,
+    }
 }
 
 /// Marks a poll's read as outstanding until the request is dropped: after it
@@ -43,6 +66,8 @@ pub enum Origin {
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 /// Number of consecutive timeouts before declaring the device lost.
 const TIMEOUT_THRESHOLD: u32 = 3;
+/// The longest time that the release of Control delays the end of a connection.
+pub const RELEASE_TIME: Duration = Duration::from_millis(100);
 
 // ── Packet builders (protocol v0.2.2: 8-byte packets, 16-bit fields) ─────────
 
@@ -60,7 +85,8 @@ pub fn make_write_packet(command: u16, address: u16, value: i32) -> Vec<u8> {
     p
 }
 
-/// 8-byte take-control packet: [5 u16 LE][0 u16 LE][interface_value i32 LE]
+/// 8-byte control packet: [5 u16 LE][0 u16 LE][interface_value i32 LE].
+/// Value 0 releases Control; each other value takes it.
 pub fn make_control_packet(interface_value: u32) -> Vec<u8> {
     make_write_packet(CMD_TAKE_CONTROL, 0, interface_value as i32)
 }
@@ -162,7 +188,19 @@ pub fn status_name(status: i16) -> &'static str {
         -7 => "SYNTAX_ERROR",
         -8 => "PARAMETERS_ERROR",
         -9 => "CRC_ERROR",
+        -10 => "VALUE_ERROR",
         _ => "UNKNOWN",
+    }
+}
+
+/// Why the device refused a write or a command, for the user.
+pub fn refusal(status: i16) -> String {
+    match status {
+        -4 => "the device does not have this address".into(),
+        -5 => "the device does not permit a write to this address".into(),
+        -6 => "this session does not have Control".into(),
+        -10 => "the device does not permit this value".into(),
+        _ => format!("status {status}, {}", status_name(status)),
     }
 }
 
@@ -345,7 +383,7 @@ fn reading(
 }
 
 fn process_response(data: &[u8; 8], req: &DeviceRequest, app: &AppHandle) {
-    // Protocol v0.2.4: 8-byte response: status(i16 LE) + address(u16 LE) + value(i32 LE)
+    // 8-byte response: status(i16 LE) + address(u16 LE) + value(i32 LE)
     let status = i16::from_le_bytes([data[0], data[1]]);
     let address = u16::from_le_bytes([data[2], data[3]]);
     let value = i32::from_le_bytes([data[4], data[5], data[6], data[7]]);
@@ -394,9 +432,26 @@ fn process_response(data: &[u8; 8], req: &DeviceRequest, app: &AppHandle) {
     match req.command {
         CMD_READ_REGISTER => app.emit(Event::Register(reading(req, status, value, ts, "addr"))),
         CMD_READ_PARAMETER => app.emit(Event::Parameter(reading(req, status, value, ts, "param"))),
-        CMD_READ_SYS_REG => app.emit(Event::SysRegister(reading(
-            req, status, value, ts, "sysreg",
-        ))),
+        CMD_READ_SYS_REG => {
+            app.emit(Event::SysRegister(reading(
+                req, status, value, ts, "sysreg",
+            )));
+            if req.address == 2 && status_ok(status) {
+                let taken = &app.state().control_taken;
+                if taken.load(Ordering::Acquire) != value {
+                    taken.store(0, Ordering::Release);
+                }
+            }
+            match req.control {
+                ControlStep::Release(owner) if !status_ok(status) || value != owner => {
+                    app.emit(Event::Control(ControlEvent::OwnerChanged(value)))
+                }
+                ControlStep::Released(owner) => {
+                    app.emit(Event::Control(ControlEvent::Released { owner, now: value }))
+                }
+                _ => {}
+            }
+        }
         CMD_WRITE_REGISTER | CMD_WRITE_PARAMETER | CMD_WRITE_SYS_REG => {
             if !status_ok(status) {
                 let (category, space) = match req.command {
@@ -412,24 +467,34 @@ fn process_response(data: &[u8; 8], req: &DeviceRequest, app: &AppHandle) {
             app.emit(write_ack(req, status, ts));
         }
         CMD_TAKE_CONTROL => {
-            // The library leaves the reply's value unset, so the new
-            // CONTROL_INTERFACE is the interface this request asked for (it was
-            // sent on that transport); the heartbeat confirms it.
-            let interface =
-                i32::from_le_bytes([req.packet[4], req.packet[5], req.packet[6], req.packet[7]]);
-            app.emit(Event::SysRegister(RegisterData {
-                address: 2,
-                name: "CONTROL_INTERFACE".to_string(),
-                value: interface,
-                valid: true,
-                timestamp: ts,
-            }));
-            emit_log(
-                app,
-                LogLevel::Info,
-                LogCategory::Connection,
-                format!("Take Control acknowledged (control_state={interface})"),
-            );
+            // The library leaves the reply's value unset. `control_step` reads
+            // the owner next, and only that reading shows who has Control.
+            let release = matches!(req.control, ControlStep::Release(_));
+            let taken = &app.state().control_taken;
+            if release {
+                if status_ok(status) {
+                    taken.store(0, Ordering::Release);
+                } else {
+                    app.emit(Event::Control(ControlEvent::NoRelease(status)));
+                }
+            } else if status_ok(status) {
+                let own = i32::from_le_bytes([
+                    req.packet[4],
+                    req.packet[5],
+                    req.packet[6],
+                    req.packet[7],
+                ]);
+                taken.store(own, Ordering::Release);
+                app.emit(Event::Control(ControlEvent::Taken));
+                emit_log(
+                    app,
+                    LogLevel::Info,
+                    LogCategory::Connection,
+                    "Take Control acknowledged".into(),
+                );
+            } else {
+                app.emit(Event::Control(ControlEvent::Refused(status)));
+            }
         }
         _ => {
             // Library sys commands (READ_FLASH etc.) and every Profile Command
@@ -504,13 +569,10 @@ fn settle(
         ResponseOutcome::Received(buf) => {
             *consecutive_timeouts = 0;
             let metrics = &app.state().metrics;
-            metrics.round_trip_us.store(
-                send_time.elapsed().as_micros() as u64,
-                std::sync::atomic::Ordering::Relaxed,
-            );
             metrics
-                .answered
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                .round_trip_us
+                .store(send_time.elapsed().as_micros() as u64, Ordering::Relaxed);
+            metrics.answered.fetch_add(1, Ordering::Relaxed);
             let response_time = send_time.elapsed().as_millis() as u64;
             emit_packet_log(app, "RX", &buf, interface, destination, Some(response_time));
             process_response(&buf, req, app);
@@ -522,10 +584,7 @@ fn settle(
         }
         ResponseOutcome::Timeout => {
             *consecutive_timeouts += 1;
-            app.state()
-                .metrics
-                .timeouts
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            app.state().metrics.timeouts.fetch_add(1, Ordering::Relaxed);
             emit_log(
                 app,
                 LogLevel::Error,
@@ -549,160 +608,236 @@ fn settle(
     }
 }
 
-// ── TCP background task ───────────────────────────────────────────────────────
+// ── Background task ───────────────────────────────────────────────────────────
 
-/// Runs the TCP communicator loop.
-/// Returns `true` if the exit was caused by a device error or timeout (caller should reconnect),
-/// or `false` if the channel was closed intentionally (user disconnect).
-pub async fn run_tcp_communicator(
-    mut stream: TcpStream,
-    mut rx: mpsc::Receiver<DeviceRequest>,
-    app: AppHandle,
-    destination: String,
-) -> bool {
-    let mut consecutive_timeouts: u32 = 0;
-    // Bytes of a response frame received so far; survives request timeouts.
-    let mut frame = [0u8; 8];
-    let mut filled = 0usize;
-
-    while let Some(req) = rx.recv().await {
-        let send_time = Instant::now();
-        if let Err(e) = stream.write_all(&req.packet).await {
-            emit_log(
-                &app,
-                LogLevel::Error,
-                LogCategory::Connection,
-                format!("TCP write error: {}", e),
-            );
-            return true;
-        }
-        emit_packet_log(&app, "TX", &req.packet, "TCP", &destination, None);
-
-        // Read 8-byte responses (protocol v0.2.2) until one correlates with
-        // this request or the deadline passes. Discarding stale responses
-        // re-syncs the stream after a timeout instead of shifting every
-        // later read by one.
-        //
-        // `read` is cancel-safe and `read_exact` is not: a deadline that
-        // fires mid-frame would drop the bytes already received and
-        // misalign every later frame. Partial bytes stay in `frame` and
-        // complete on a later read, even after this request timed out.
-        let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
-        let outcome = loop {
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                break ResponseOutcome::Timeout;
-            }
-            match timeout(remaining, stream.read(&mut frame[filled..])).await {
-                Ok(Ok(0)) => {
-                    break ResponseOutcome::Fatal("TCP connection closed by the device".to_string())
-                }
-                Ok(Ok(n)) => {
-                    filled += n;
-                    if filled < frame.len() {
-                        continue;
-                    }
-                    filled = 0;
-                    if response_matches(&req, &frame) {
-                        break ResponseOutcome::Received(frame);
-                    }
-                    log_discarded_response(&app, &req, &frame);
-                }
-                Ok(Err(e)) => break ResponseOutcome::Fatal(format!("TCP read error: {}", e)),
-                Err(_) => break ResponseOutcome::Timeout,
-            }
-        };
-        if !settle(
-            &app,
-            &req,
-            outcome,
-            &mut consecutive_timeouts,
-            send_time,
-            "TCP",
-            &destination,
-        ) {
-            return true;
+/// An open connection to the device.
+pub enum Link {
+    /// The stream, and the part of a reply that came so far. A request that
+    /// times out does not remove it: the rest completes it later.
+    Tcp(TcpStream, [u8; 8], usize),
+    /// A socket `connect`ed to the device, so the kernel only delivers
+    /// datagrams from its address and port.
+    Udp(UdpSocket),
+}
+/// What came from the device.
+pub enum Received {
+    Reply([u8; 8]),
+    /// One malformed datagram is not a lost device.
+    Short(usize),
+}
+impl Link {
+    pub fn tcp(stream: TcpStream) -> Self {
+        Self::Tcp(stream, [0; 8], 0)
+    }
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Tcp(..) => "TCP",
+            Self::Udp(_) => "UDP",
         }
     }
-    false // channel closed — intentional disconnect
+    pub async fn send(&mut self, packet: &[u8]) -> Result<(), String> {
+        match self {
+            Self::Tcp(stream, ..) => stream
+                .write_all(packet)
+                .await
+                .map_err(|e| format!("TCP write error: {e}")),
+            Self::Udp(socket) => socket
+                .send(packet)
+                .await
+                .map(|_| ())
+                .map_err(|e| format!("UDP send error: {e}")),
+        }
+    }
+    /// Waits for the next reply. The caller can stop to wait at any time: no
+    /// byte is lost (`read` is cancel-safe and `read_exact` is not).
+    pub async fn receive(&mut self) -> Result<Received, String> {
+        match self {
+            Self::Tcp(stream, frame, filled) => loop {
+                match stream.read(&mut frame[*filled..]).await {
+                    Ok(0) => return Err("TCP connection closed by the device".into()),
+                    Ok(n) => *filled += n,
+                    Err(e) => return Err(format!("TCP read error: {e}")),
+                }
+                if *filled == frame.len() {
+                    *filled = 0;
+                    return Ok(Received::Reply(*frame));
+                }
+            },
+            Self::Udp(socket) => {
+                let mut buf = [0u8; 64];
+                loop {
+                    match socket.recv(&mut buf).await {
+                        Ok(n) if n < 8 => return Ok(Received::Short(n)),
+                        Ok(_) => {
+                            let mut frame = [0u8; 8];
+                            frame.copy_from_slice(&buf[..8]);
+                            return Ok(Received::Reply(frame));
+                        }
+                        // Windows reports an ICMP port-unreachable for an
+                        // earlier datagram as a reset on the next receive; the
+                        // timeout already covers an absent device.
+                        Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => {}
+                        Err(e) => return Err(format!("UDP error: {e}")),
+                    }
+                }
+            }
+        }
+    }
+    /// The reply that correlates with `req`. Older replies do not count: this
+    /// synchronizes the stream again after a timeout, and does not shift every
+    /// later read by one.
+    async fn reply(&mut self, req: &DeviceRequest, app: &AppHandle) -> ResponseOutcome {
+        let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
+        loop {
+            match tokio::time::timeout_at(deadline, self.receive()).await {
+                Ok(Ok(Received::Reply(frame))) if response_matches(req, &frame) => {
+                    return ResponseOutcome::Received(frame)
+                }
+                Ok(Ok(Received::Reply(frame))) => log_discarded_response(app, req, &frame),
+                Ok(Ok(Received::Short(n))) => emit_log(
+                    app,
+                    LogLevel::Warning,
+                    LogCategory::Connection,
+                    format!("Ignored short UDP response: {n} bytes"),
+                ),
+                Ok(Err(e)) => return ResponseOutcome::Fatal(e),
+                Err(_) => return ResponseOutcome::Timeout,
+            }
+        }
+    }
+    /// Releases the Control that this connection took, before it closes. The
+    /// requests in the queue are not sent any more.
+    async fn release(&mut self, owner: i32) {
+        let start = tokio::time::Instant::now();
+        // Another interface can have Control since the last reading.
+        if self
+            .send(&make_read_packet(CMD_READ_SYS_REG, 2))
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let read = async {
+            loop {
+                if let Received::Reply(r) = self.receive().await? {
+                    let status = i16::from_le_bytes([r[0], r[1]]);
+                    if [1, 6].contains(&status) && r[2..4] == [2, 0] {
+                        return Ok::<_, String>(i32::from_le_bytes([r[4], r[5], r[6], r[7]]));
+                    }
+                }
+            }
+        };
+        match tokio::time::timeout_at(start + RELEASE_TIME / 2, read).await {
+            Ok(Ok(now)) if now == owner => {}
+            Ok(_) => return,
+            // A late reply. The device ends Control with a TCP connection, but
+            // on UDP only a release ends it.
+            Err(_) if matches!(self, Self::Tcp(..)) => return,
+            Err(_) => {}
+        }
+        if self.send(&make_control_packet(0)).await.is_err() {
+            return;
+        }
+        let released = async {
+            while let Ok(received) = self.receive().await {
+                if matches!(received, Received::Reply([5, 0, ..])) {
+                    break;
+                }
+            }
+        };
+        let _ = tokio::time::timeout_at(start + RELEASE_TIME, released).await;
+    }
 }
 
-// ── UDP background task ───────────────────────────────────────────────────────
-
-/// Runs the UDP communicator loop on a socket `connect`ed to the Device, so
-/// the kernel only delivers datagrams from the Device's address and port.
+/// Runs the requests of one connection.
 /// Returns `true` if the exit was caused by a device error or timeout (caller should reconnect),
-/// or `false` if the channel was closed intentionally (user disconnect).
-pub async fn run_udp_communicator(
-    socket: UdpSocket,
+/// or `false` if the connection ended intentionally (user disconnect).
+/// `close` asks for this end; its sender hears when the connection is closed.
+pub async fn run_communicator(
+    mut link: Link,
     mut rx: mpsc::Receiver<DeviceRequest>,
+    mut close: oneshot::Receiver<oneshot::Sender<()>>,
     app: AppHandle,
     destination: String,
 ) -> bool {
-    let mut consecutive_timeouts: u32 = 0;
+    let closing = tokio::select! {
+        biased;
+        Ok(done) = &mut close => done,
+        lost = exchange(&mut link, &mut rx, &app, &destination) => return lost,
+    };
+    let owner = app.state().control_taken.load(Ordering::Acquire);
+    if owner != 0 {
+        link.release(owner).await;
+    }
+    drop(link);
+    let _ = closing.send(());
+    false
+}
 
-    while let Some(req) = rx.recv().await {
+async fn exchange(
+    link: &mut Link,
+    rx: &mut mpsc::Receiver<DeviceRequest>,
+    app: &AppHandle,
+    destination: &str,
+) -> bool {
+    let mut consecutive_timeouts: u32 = 0;
+    // The next step of a change of Control comes before the queue.
+    let mut next: Option<DeviceRequest> = None;
+    loop {
+        let req = match next.take() {
+            Some(req) => req,
+            None => match rx.recv().await {
+                Some(req) => req,
+                None => return false, // channel closed — intentional disconnect
+            },
+        };
         let send_time = Instant::now();
-        if let Err(e) = socket.send(&req.packet).await {
-            emit_log(
-                &app,
-                LogLevel::Error,
-                LogCategory::Connection,
-                format!("UDP send error: {}", e),
-            );
+        if let Err(e) = link.send(&req.packet).await {
+            emit_log(app, LogLevel::Error, LogCategory::Connection, e);
             return true;
         }
-        emit_packet_log(&app, "TX", &req.packet, "UDP", &destination, None);
-
-        // Wait for a datagram that correlates with this request. A late reply
-        // to a previously timed-out request would otherwise be accepted here
-        // and mis-attributed.
-        let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
-        let mut buf = [0u8; 64];
-        let outcome = loop {
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                break ResponseOutcome::Timeout;
-            }
-            match timeout(remaining, socket.recv(&mut buf)).await {
-                Ok(Ok(n)) if n < 8 => {
-                    // One malformed datagram is not a lost Device.
-                    emit_log(
-                        &app,
-                        LogLevel::Warning,
-                        LogCategory::Connection,
-                        format!("Ignored short UDP response: {} bytes", n),
-                    );
-                }
-                Ok(Ok(_)) => {
-                    let mut out = [0u8; 8];
-                    out.copy_from_slice(&buf[..8]);
-                    if response_matches(&req, &out) {
-                        break ResponseOutcome::Received(out);
-                    }
-                    log_discarded_response(&app, &req, &out);
-                }
-                // Windows reports an ICMP port-unreachable for an earlier
-                // datagram as a reset on the next receive; the timeout already
-                // covers an absent Device.
-                Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionReset => {}
-                Ok(Err(e)) => break ResponseOutcome::Fatal(format!("UDP error: {}", e)),
-                Err(_) => break ResponseOutcome::Timeout,
-            }
-        };
+        emit_packet_log(app, "TX", &req.packet, link.name(), destination, None);
+        let outcome = link.reply(&req, app).await;
+        if let ResponseOutcome::Received(reply) = &outcome {
+            next = control_step(&req, reply);
+        }
         if !settle(
-            &app,
+            app,
             &req,
             outcome,
             &mut consecutive_timeouts,
             send_time,
-            "UDP",
-            &destination,
+            link.name(),
+            destination,
         ) {
             return true;
         }
     }
-    false // channel closed — intentional disconnect
+}
+
+/// The request that must follow a reply at once: a release needs the present
+/// owner first, and each change of Control needs a new reading of the owner.
+fn control_step(req: &DeviceRequest, reply: &[u8; 8]) -> Option<DeviceRequest> {
+    let accepted = status_ok(i16::from_le_bytes([reply[0], reply[1]]));
+    let value = i32::from_le_bytes([reply[4], reply[5], reply[6], reply[7]]);
+    match (req.command, req.control) {
+        (CMD_READ_SYS_REG, ControlStep::Release(owner)) if accepted && value == owner => {
+            Some(DeviceRequest {
+                packet: make_control_packet(0),
+                command: CMD_TAKE_CONTROL,
+                address: 0,
+                name: Some("RELEASE_CONTROL".into()),
+                origin: Origin::Manual,
+                in_flight: None,
+                control: req.control,
+            })
+        }
+        (CMD_TAKE_CONTROL, step) => Some(owner_request(match step {
+            ControlStep::Release(owner) if accepted => ControlStep::Released(owner),
+            _ => ControlStep::None,
+        })),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -717,6 +852,7 @@ mod tests {
             name: None,
             origin: Origin::Manual,
             in_flight: None,
+            control: ControlStep::None,
         }
     }
 
@@ -895,7 +1031,7 @@ mod tests {
 
     #[test]
     fn sys_command_packet_puts_the_command_in_the_address_field() {
-        // Protocol v0.2.4: type = 0, address = the 65000-range system command.
+        // type = 0, address = the 65000-range system command.
         let p = make_sys_cmd_packet(SYS_CMD_WRITE_FLASH, 1);
         assert_eq!(u16::from_le_bytes([p[0], p[1]]), CMD_SYS_COMMAND);
         assert_eq!(u16::from_le_bytes([p[2], p[3]]), SYS_CMD_WRITE_FLASH);

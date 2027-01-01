@@ -83,8 +83,9 @@ DSHub communicates directly with devices — no ports need to be opened on the m
 
 | Port | Protocol | Purpose |
 |------|----------|---------|
-| 2011 | UDP | Device discovery (broadcast) + data |
-| 2009 | TCP | Device data stream |
+| 22011 | UDP | Device discovery (broadcast) + data |
+| 22009 | TCP | Device data |
+| 22012 | UDP | Fast sample stream |
 
 If a host firewall blocks outbound UDP broadcast, discovery will fail.
 

@@ -1,0 +1,45 @@
+PASS TCP q: owner 0, end in 30 ms
+PASS TCP SIGTERM: owner 0, end in 16 ms
+PASS TCP SIGHUP: owner 0, end in 17 ms
+PASS TCP q, silent device: owner 0, end in 30 ms
+FAIL UDP q: owner 2, end in 30 ms
+Traceback (most recent call last):
+  File "docs/specs/datastream-0-5-1/scripts/tui_end.py", line 53, in <module>
+    results = [check(udp, end, silent) for udp in (False, True)
+               ~~~~~^^^^^^^^^^^^^^^^^^
+  File "docs/specs/datastream-0-5-1/scripts/tui_end.py", line 28, in check
+    t.wait('Take Control of')
+    ~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "docs/specs/tui/scripts/tui_check.py", line 230, in wait
+    raise AssertionError(f'"{text}" did not come in {seconds} s:\n{self.screen()}')
+AssertionError: "Take Control of" did not come in 6 s:
+ DSHub ● Connected  127.0.0.1:22011 UDP  ◆ Control: this session               CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────────────╮╭ Inspector ─────────────────╮
+│ Addr Name                             Value Unit        Last write ││CONTROLLER_STATE            │
+│    0 CONTROLLER_STATE                     0 IDLE     R             ││Address  0                  │
+│    1 MOTOR_X_ENCODER                      0 counts   R             ││Type     uint32_t           │
+│    2 MOTOR_Y_ENCODER                      0 counts   R             ││Access   read-only          │
+│    3 MOTOR_Z_ENCODER                      0 counts   R             ││Value    0                  │
+│    4 SPINDLE_RPM                          0 RPM      R             ││IDLE — Powered on, motors   │
+│    5 SPINDLE_LOAD                         0 %        R             ││enabled, awaiting commands  │
+│    6 MOTOR_X_ENABLED                      0 Disabled R             ││Raw      0x00000000         │
+│    7 MOTOR_Y_ENABLED                      0 Disabled R             ││Read at  10:27:55           │
+│    8 MOTOR_Z_ENABLED                      0 Disabled R             ││                            │
+│    9 SPINDLE_ENABLED                      0 Disabled R             ││Current state of the CNC    │
+│   10 MOTOR_X_SETPOINT                     0 counts   RW            ││controller state machine.   │
+│   11 MOTOR_Y_SETPOINT                     0 counts   RW            ││Updated internally by       │
+│   12 MOTOR_Z_SETPOINT                     0 counts   RW            ││firmware; read-only.        │
+│   13 SPINDLE_SPEED_SETPOINT               0 RPM      RW            ││                            │
+│   14 JOG_DISTANCE                       100 counts   RW            ││Last 60 s                   │
+│                                                                    ││                         ▁▁▁│
+│                                                                    ││min 0  max 0                │
+│                                                                    ││                            │
+│                                                                    ││    0  IDLE — Powered on, m…│
+│                                                                    ││    1  HOMING — Homing sequ…│
+│                                                                    ││    2  READY — Homed and re…│
+│                                                                    ││    3  RUNNING — Actively e…│
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────╯
+ ! UDP replies are not authenticated and are easy to spoof on a shared network. Prefer TCP whe…  +1
+ ↑↓ Select  Enter Write  Space Read  G Plot  / Find  A Auto  +- Time  F Format  I Inspect  C Control
+ R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit

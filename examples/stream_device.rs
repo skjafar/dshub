@@ -546,7 +546,7 @@ pub fn raw(index: u64, c: usize) -> f64 {
 fn main() -> std::io::Result<()> {
     let port = std::env::args()
         .nth(1)
-        .map_or(Ok(2012), |p| p.parse())
+        .map_or(Ok(22012), |p| p.parse())
         .map_err(std::io::Error::other)?;
     let device = Device::start(port)?;
     println!(

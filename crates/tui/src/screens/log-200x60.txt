@@ -1,7 +1,7 @@
- DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                                                                                                                  CNC Motor Controller
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◇ Control: nobody                                                                                                                 CNC Motor Controller
   1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
 ╭ Log  3 of 3 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│hh:mm:ss · Connected via TCP to 10.0.0.21:2009                                                                                                                                                        │
+│hh:mm:ss · Connected via TCP to 10.0.0.21:22009                                                                                                                                                       │
 │hh:mm:ss ! UDP replies are not authenticated and are easy to spoof on a shared network. Prefer TCP where possible.                                                                                    │
 │hh:mm:ss ✖ Connection timed out                                                                                                                                                                       │
 │                                                                                                                                                                                                      │

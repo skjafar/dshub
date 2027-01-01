@@ -1,4 +1,4 @@
- DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only: a UDP datastream client has Control                                                                             CNC Motor Controller
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◇ Control: a UDP client                                                                                                           CNC Motor Controller
   1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
 ╭ Registers  15 of 15  ⟳ 500 ms ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮╭ Inspector ─────────────────╮
 │ Addr Name                              Value Unit        Last write                                                                                                    ││CONTROLLER_STATE            │
@@ -23,10 +23,11 @@
 │                                                                                                                                                                        ││    4  PAUSED — Motion paus…│
 │                                                                                                                                                                        ││    5  ERROR — Fault condit…│
 │                                                                                                                                                                        ││    6  E_STOP — Emergency s…│
-│                                                                                                                                                                        ││                            │
 │                                                                   ╔ Control ═════════════════════════════════════════════════════╗                                     ││                            │
-│                                                                   ║ Take Control of CNC-01?                                      ║                                     ││                            │
 │                                                                   ║ Now a UDP datastream client has Control and will lose it.    ║                                     ││                            │
+│                                                                   ║                                                              ║                                     ││                            │
+│                                                                   ║ ▸ Take Control of CNC-01                                     ║                                     ││                            │
+│                                                                   ║   Release Control: nobody has it then                        ║                                     ││                            │
 │                                                                   ║                                                              ║                                     ││                            │
 │                                                                   ║ With Control, this session can write values and send         ║                                     ││                            │
 │                                                                   ║ commands.                                                    ║                                     ││                            │
@@ -54,7 +55,6 @@
 │                                                                                                                                                                        ││                            │
 │                                                                                                                                                                        ││                            │
 │                                                                                                                                                                        ││                            │
-│                                                                                                                                                                        ││                            │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯╰────────────────────────────╯
 
- Enter Take Control  Esc Cancel
+ ↑↓ Select  Enter Use  Esc Cancel

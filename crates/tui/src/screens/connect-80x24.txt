@@ -1,12 +1,12 @@
  DSHub ○ Not connected                                     CNC Motor Controller
   1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
 ╭ Connect to an address ───────────────────────────────────────────────────────╮
-│  IP address  10.0.0.21                 Port  2009      Transport  ‹ TCP ›    │
+│  IP address  10.0.0.21                 Port  22009     Transport  ‹ TCP ›    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭ Devices on the network  2 found ─────────────────────────────────────────────╮
 │  Name                 Address               Board          Firmware  Ports   │
-│▸ CNC-01               10.0.0.21             CUSTOM 1       2.0       TCP 200…│
-│  SCE-CC               10.0.0.34             CUSTOM 2       4.1       TCP 200…│
+│▸ CNC-01               10.0.0.21             CUSTOM 1       2.0       TCP 220…│
+│  SCE-CC               10.0.0.34             CUSTOM 2       4.1       TCP 220…│
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -16,9 +16,9 @@
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭ Recent ──────────────────────────────────────────────────────────────────────╮
 │  Name                 Address               Transport      Used      Profile │
-│  CNC-01               10.0.0.21:2009        TCP            21 Dec    CNC Mot…│
-│  –                    192.168.1.50:2011     UDP            21 Dec    CNC Mot…│
+│  CNC-01               10.0.0.21:22009       TCP            21 Dec    CNC Mot…│
+│  –                    192.168.1.50:22011    UDP            21 Dec    CNC Mot…│
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
- ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  X Disconnect  C Control
- R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit
+ ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  O Ports  X Disconnect
+ C Control  R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit

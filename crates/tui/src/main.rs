@@ -18,7 +18,7 @@ mod views;
 
 use app::{App, End};
 use args::{Options, Parsed};
-use dshub_core::{diagnostics, profile_store::ProfileStore, session::Action};
+use dshub_core::{diagnostics, profile_store::ProfileStore};
 use input::Input;
 use ratatui::{buffer::Buffer, layout::Rect};
 use std::{
@@ -146,7 +146,7 @@ fn run(options: &Options) -> Result<End, String> {
             app.connect_to(address, options.udp);
             app.view = app::View::Registers;
         }
-        None => app.session.send(Action::Scan),
+        None => app.session.scan(),
     }
     let theme = views::Theme::from_env();
     // A fault in a view must not leave a recording incomplete.

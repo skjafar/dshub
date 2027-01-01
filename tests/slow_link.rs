@@ -18,7 +18,7 @@ impl Drop for Emulator {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "launches the Python emulator and binds TCP 2009 / UDP 2011"]
+#[ignore = "launches the Python emulator and binds TCP 22009 / UDP 22011"]
 async fn a_manual_read_is_answered_promptly_while_polling_outruns_the_device() {
     // 20 ms per reply: the link serves 50 requests a second.
     let _emulator = Emulator(
@@ -39,7 +39,7 @@ async fn a_manual_read_is_answered_promptly_while_polling_outruns_the_device() {
     let app = AppHandle::new();
     commands::connect_device(
         "127.0.0.1".into(),
-        DEFAULT_TCP_PORT,
+        Ports::default().tcp,
         InterfaceType::Tcp,
         None,
         app.clone(),

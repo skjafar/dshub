@@ -1,0 +1,46 @@
+    Finished `test` profile [unoptimized] target(s) in 11.97s
+     Running unittests src/lib.rs (target/debug/build/dshub-core/eed6000b5d25c786/out/dshub_core-eed6000b5d25c786)
+
+running 1 test
+test stream_view::tests::the_address_comes_from_the_text_or_from_the_session ... FAILED
+
+failures:
+
+---- stream_view::tests::the_address_comes_from_the_text_or_from_the_session stdout ----
+
+thread 'stream_view::tests::the_address_comes_from_the_text_or_from_the_session' panicked at crates/core/src/stream_view.rs:466:9:
+assertion `left == right` failed
+  left: Ok("10.0.0.7:2012")
+ right: Ok("10.0.0.7:22012")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    stream_view::tests::the_address_comes_from_the_text_or_from_the_session
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p dshub-core --lib`
+    Finished `test` profile [unoptimized] target(s) in 6m 57s
+     Running unittests src/lib.rs (target/debug/build/dshub/0a40d0ad942bf8d7/out/dshub-0a40d0ad942bf8d7)
+
+running 1 test
+test ui::tests::a_device_of_the_scan_is_stored_with_its_own_port ... FAILED
+
+failures:
+
+---- ui::tests::a_device_of_the_scan_is_stored_with_its_own_port stdout ----
+
+thread 'ui::tests::a_device_of_the_scan_is_stored_with_its_own_port' panicked at src/ui/tests.rs:3876:5:
+assertion `left == right` failed
+  left: ("10.0.0.5", 2009)
+ right: ("10.0.0.5", 3009)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ui::tests::a_device_of_the_scan_is_stored_with_its_own_port
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 125 filtered out; finished in 0.16s
+
+error: test failed, to rerun pass `-p dshub --lib`

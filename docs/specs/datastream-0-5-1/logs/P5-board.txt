@@ -1,0 +1,10 @@
+FAIL T1: the scan of dshub-tui does not find the device
+PASS T2 TCP: an address with no port uses 22009
+PASS T5 TCP: take, release and take again
+PASS T9 TCP: the end releases Control (131 ms)
+PASS T2 UDP: an address with no port uses 22011
+PASS T5 UDP: take, release and take again
+PASS T9 UDP: the end releases Control (130 ms)
+T4: "Streaming" did not come in 6 s. The stream view showed:
+  Connection lost, try 2
+  The first data did not come yet.

@@ -1,0 +1,7 @@
+[workspace]
+[package]
+name = "ds_probe"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+dshub-core = { path = "../../../../../crates/core" }

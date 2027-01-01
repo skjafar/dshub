@@ -913,7 +913,7 @@ fn outcome(session: &Session, space: Space, r: &Row, started: f64) -> (bool, Rol
                 None => (false, Role::Info, "Sending…".into()),
                 Some(o) => match o.status {
                     OutcomeStatus::Sending => (false, Role::Info, "Sending…".into()),
-                    OutcomeStatus::Refused => (true, Role::Error, "Refused".into()),
+                    OutcomeStatus::Refused => (true, Role::Error, o.label()),
                     OutcomeStatus::Unknown => (true, Role::Warn, "No acknowledgement".into()),
                     OutcomeStatus::Confirmed => {
                         let back = session.readings.get(&key).filter(|rd| {

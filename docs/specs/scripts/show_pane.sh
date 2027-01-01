@@ -15,9 +15,9 @@ if [ -z "${ISOLATED:-}" ]; then
 fi
 cd "$(dirname "$0")/../../.."
 state=$(mktemp -d)
-target/release/examples/stream_device 2012 <&0 &
+target/release/examples/stream_device 22012 <&0 &
 device=$!
 trap 'kill "$device" 2>/dev/null || true; rm -rf "$state"' EXIT
 sleep .5
 XDG_DATA_HOME=$state XDG_CONFIG_HOME=$state DSHUB_SMOKE_SCENE=stream \
-    DSHUB_SMOKE_STREAM="2012 ${1:-1} ${2:-dark}" target/release/dshub >/dev/null 2>&1
+    DSHUB_SMOKE_STREAM="22012 ${1:-1} ${2:-dark}" target/release/dshub >/dev/null 2>&1

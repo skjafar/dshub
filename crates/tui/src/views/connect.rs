@@ -5,7 +5,7 @@ use crate::{
     app::App,
     text::{clean, day, left},
 };
-use dshub_core::{communicator::now_ms, model::Role};
+use dshub_core::{communicator::now_ms, model::Role, session::SCAN_HINT};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
@@ -71,12 +71,22 @@ pub fn draw(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
         row(buf, inner, i - first + 1, i, &text);
     }
     if devices.is_empty() {
-        let text = if app.session.scanning {
-            "  The scan needs some seconds."
+        let lines = if app.session.scanning {
+            vec!["The scan needs some seconds."]
+        } else if let Some(networks) = &app.session.unanswered {
+            let mut lines = vec![SCAN_HINT, "I goes to the address box."];
+            if !networks.is_empty() {
+                lines.push("A queries all addresses of a network.");
+            }
+            lines
         } else {
-            "  No device. S scans the network, I goes to the address."
+            vec!["No device. S scans the network, I goes to the address."]
         };
-        Pen::line(buf, inner, 1).put(text, theme.plain());
+        for (i, text) in lines.iter().enumerate() {
+            if i + 1 < inner.height as usize {
+                Pen::line(buf, inner, i as u16 + 1).put(&format!("  {text}"), theme.plain());
+            }
+        }
     }
     let inner = frame(buf, bottom, "Recent", theme);
     Pen::line(buf, inner, 0).put(
@@ -114,7 +124,7 @@ fn address_box(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
         let end = pen.x + columns;
         // The usual port shows until the user types one.
         let usual = app.session.endpoint(form.host.text().trim(), app.udp);
-        let usual = usual.map_or(if app.udp { 2011 } else { 2009 }, |e| e.1);
+        let usual = usual.map_or(app.session.ports.data(app.udp), |e| e.1);
         if field.text().is_empty() && part == Part::Port {
             if focus(part) {
                 pen.put("▏", theme.role(Role::Accent));

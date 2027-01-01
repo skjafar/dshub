@@ -217,34 +217,36 @@ fn status_line(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     pen.put(" DSHub ", theme.strong())
         .put(&format!("{mark} {state}"), theme.role(role));
     if let Some(c) = &s.connection {
-        if let Some(name) = app.device_name() {
-            pen.put(&format!("  {}", cut(&name, 20)), theme.strong());
-        }
         let kind = match c.interface_type {
             InterfaceType::Tcp => "TCP",
             InterfaceType::Udp => "UDP",
         };
-        pen.put(
-            &format!("  {}:{} {kind}", clean(&c.ip), c.port),
-            theme.plain(),
-        );
-        let (role, text) = if s.read_only {
-            (Role::Idle, "◇ Read-only".to_string())
-        } else if s.controlled() {
-            (Role::Accent, "◆ Control: this session".to_string())
-        } else if !c.connected {
-            (Role::Warn, "◇ No Control".to_string())
-        } else {
-            let other = match c.control_state {
-                0 => String::new(),
-                n => format!(
-                    ": {} has Control",
-                    dshub_core::session::control_interface_name(n as i32)
-                ),
-            };
-            (Role::Idle, format!("◇ Monitoring only{other}"))
+        let address = format!("  {}:{} {kind}", clean(&c.ip), c.port);
+        let owner = || {
+            let name = dshub_core::session::control_interface_short(s.control_owner());
+            format!("Control: {name}")
         };
-        pen.put(&format!("  {text}"), theme.role(role));
+        let (role, control) = if s.read_only && s.connected() {
+            (Role::Idle, format!("  ◇ Read-only  {}", owner()))
+        } else if s.read_only {
+            (Role::Idle, "  ◇ Read-only".to_string())
+        } else if s.controlled() && s.shares_control() {
+            (Role::Accent, "  ◆ Control held (shared on UDP)".to_string())
+        } else if s.controlled() {
+            (Role::Accent, "  ◆ Control held".to_string())
+        } else if !c.connected {
+            (Role::Warn, "  ◇ No Control".to_string())
+        } else {
+            (Role::Idle, format!("  ◇ {}", owner()))
+        };
+        // The owner of Control is more important than the name of the device.
+        let used = (width(&address) + width(&control)) as u16;
+        let room = pen.end.saturating_sub(pen.x + used + 2).min(20);
+        if let Some(name) = app.device_name().filter(|_| room >= 6) {
+            pen.put(&format!("  {}", cut(&name, room as usize)), theme.strong());
+        }
+        pen.put(&address, theme.plain());
+        pen.put(&control, theme.role(role));
     } else if s.read_only {
         pen.put("  ◇ Read-only", theme.weak());
     }
@@ -292,8 +294,8 @@ fn message_line(app: &App, theme: Theme, buf: &mut Buffer, area: Rect) {
     pen.put(" ", theme.plain());
     if let Some(lost) = app.lost {
         let seconds = ((now_ms() - lost) / 1000.).max(0.) as u64;
-        let text = if app.refused() {
-            "! The device ends the connection. Possibly another client has it, for example DSHub."
+        let text = if app.session.client_limit {
+            "! Not connected: the device closes each connection. Possibly another client has it. Writes are blocked."
                 .to_string()
         } else {
             format!("! No reply from the device for {seconds} s. The values are old. Writes are blocked.")
@@ -340,6 +342,7 @@ fn legend(app: &App) -> Vec<Vec<(&'static str, &'static str)>> {
             ("T", "TCP/UDP"),
             ("S", "Scan"),
             ("I", "Address"),
+            ("O", "Ports"),
             ("X", "Disconnect"),
         ],
         View::Commands => &[("↑↓", "Select"), ("Enter", "Send"), ("/", "Find")],

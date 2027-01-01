@@ -20,6 +20,11 @@ fn main() -> eframe::Result<()> {
                 ),
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(dshub::ui::App::new(cc)))),
+        Box::new(|cc| {
+            let app = dshub::ui::App::new(cc);
+            #[cfg(unix)]
+            app.release_on_sigterm();
+            Ok(Box::new(app))
+        }),
     )
 }

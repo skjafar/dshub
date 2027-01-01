@@ -32,6 +32,6 @@ json.dump({'dshub_profile': 1, 'name': 'Stream demo', 'maps': maps,
            'metadata': {'registers': {}, 'parameters': {}, 'streamFlags': flags}}, open(sys.argv[1], 'w'))
 PY
   # The device is the job, so the trap stops it.
-  target/release/examples/stream_device 2012 >/dev/null 2>&1 < <(while sleep 8; do echo "lose 3"; sleep 8; echo "gap 480"; done) &
+  target/release/examples/stream_device 22012 >/dev/null 2>&1 < <(while sleep 8; do echo "lose 3"; sleep 8; echo "gap 480"; done) &
 fi
 XDG_DATA_HOME=$data target/release/dshub-tui 127.0.0.1 --profile "$profile" "$@"

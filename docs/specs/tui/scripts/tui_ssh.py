@@ -209,7 +209,7 @@ KbdInteractiveAuthentication no
         assert {l.count(',') for l in text.splitlines()} == {5}, 'a line of the recording is not complete'
         samples = text.count('\n') - 1
         assert not screen.unknown, screen.unknown
-        with __import__('socket').create_connection(('127.0.0.1', 2009), 2) as c:
+        with __import__('socket').create_connection(('127.0.0.1', 22009), 2) as c:
             c.sendall(struct.pack('<HHi', 1, 0, 0))
             c.settimeout(2)
             assert len(c.recv(8)) == 8, 'the emulator does not take the next client'

@@ -1,7 +1,10 @@
 //! The dialogs. Each write and each command goes through one of them, but not
 //! a dashboard button that sends at once in DSHub also.
 use crate::{stream::Start, text::Field};
-use dshub_core::model::{Binding, DisplayFormat, SysCommand, Widget};
+use dshub_core::{
+    model::{Binding, DisplayFormat, SysCommand, Widget},
+    scanner::Network,
+};
 
 #[derive(Debug, Clone)]
 pub enum Dialog {
@@ -10,8 +13,26 @@ pub enum Dialog {
     },
     /// Quit while a recording runs.
     Quit,
-    Control,
+    /// Takes or releases Control. `owner` had Control when the dialog opened;
+    /// `own`: this session has it, so only a release is possible.
+    Control {
+        owner: i32,
+        own: bool,
+        release: bool,
+    },
     Profiles {
+        selected: usize,
+    },
+    /// The default ports: TCP, UDP, stream. An empty field gives the port of
+    /// the library.
+    Ports {
+        fields: [Field; 3],
+        selected: usize,
+        error: Option<String>,
+    },
+    /// A scan of each address of one network.
+    Scan {
+        networks: Vec<Network>,
         selected: usize,
     },
     /// The range of the Y axis of the plot.
@@ -101,6 +122,9 @@ impl Dialog {
     pub fn field(&mut self) -> Option<&mut Field> {
         match self {
             Self::Write { field, .. } => Some(field),
+            Self::Ports {
+                fields, selected, ..
+            } => fields.get_mut(*selected),
             Self::Stream(start) => start.field(),
             Self::Range {
                 low, high, second, ..

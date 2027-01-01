@@ -168,7 +168,10 @@ pub(super) fn attention(
         OutcomeStatus::Sending => None,
         OutcomeStatus::Refused => Some((
             Role::Error,
-            format!("The device refused {text}. Edit it or press Enter to send again."),
+            format!(
+                "{}. Edit {text}, or press Enter to send it again.",
+                outcome.label()
+            ),
         )),
         OutcomeStatus::Unknown => Some((
             Role::Warn,

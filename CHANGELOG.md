@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **CAUTION: DSHub now needs datastream library 0.5.0.0 or later in the device.** The default ports are now TCP 22009, UDP 22011 (data and discovery) and UDP 22012 (stream). A scan does not find a device with the old ports 2009 and 2011.
+- You can change the default ports in the Preferences, and in `dshub-tui` with the key `O` in the Connect view. If a connection on a default port fails, the message tells you what to do.
+- New **Release control** button. DSHub can also release the Control of a different interface, after a question that names it. The top bar, and the first line of `dshub-tui`, show who has Control.
+- DSHub releases its Control when it disconnects or closes, on TCP and UDP. It waits at most 100 ms for this.
+- On UDP, DSHub shows "Control held" only after its own Take Control, and says that all UDP clients share Control. A refused Take Control no longer shows as held.
+- DSHub shows "Connected" on TCP only after the first reply. If another client has the device, one message says so, and the attempt stops. After a network loss, DSHub connects again with longer delays.
+- A refused write or command shows its reason, for example "Refused: the device does not permit this value".
+- If a scan finds no device, DSHub and `dshub-tui` tell you that a firewall can be the cause. They can then query all addresses of one network. You select the network, and a message shows the risk first.
 - New program **`dshub-tui`**: DSHub in a terminal, for a computer with no desktop or for an SSH session. It connects to a device, shows and writes values, sends commands, plots, records, and shows the dashboards and the data stream. It uses the Profiles and the safety rules of DSHub.
 - The Connect view of `dshub-tui` has fields for the IP address, the port and the transport.
 - `dshub-tui` needs no libraries and no graphics on Linux. Each release has it as a separate download for Linux x86_64, Linux ARM64, Windows and macOS.

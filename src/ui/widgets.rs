@@ -3086,7 +3086,7 @@ fn filled_button(
     );
     let disabled = match blocked {
         Some(reason) => format!("{reason}\nLast: {}", outcome.label()),
-        None => outcome.label().to_string(),
+        None => outcome.label(),
     };
     response
         .on_hover_text(outcome.label())

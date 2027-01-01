@@ -1,4 +1,4 @@
- DSHub ● Connected  CNC-01  10.0.0.21:2009 TCP  ◇ Monitoring only                                                                                                                               Default
+ DSHub ● Connected  CNC-01  10.0.0.21:22009 TCP  ◇ Control: nobody                                                                                                                              Default
   1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
  Widget showcase  1 of 2
 ╭────────────────────────────────────────────────────────────────╮╭ Value Readout ─────────────────────────────────────────────────╮╭ Gauge ─────────────────────────────────────────────────────────╮
@@ -24,7 +24,7 @@
 │ DS_ERROR_COUNT          ! Errors                               ││ Seconds                         4660                           ││ Device                                                         │
 │ Control                 ✔ Held                                 │╰────────────────────────────────────────────────────────────────╯│ State     ✔ Connected                                          │
 ╰────────────────────────────────────────────────────────────────╯╭ Container ─────────────────────────────────────────────────────╮│ Device    CNC-01                                               │
-╭ Mini-Plot ─────────────────────────────────────────────────────╮│ Groups widgets under a title.                                  ││ Address   10.0.0.21:2009                                       │
+╭ Mini-Plot ─────────────────────────────────────────────────────╮│ Groups widgets under a title.                                  ││ Address   10.0.0.21:22009                                      │
 │ A short trend of one value.                                    ││ Group                                                          ││ Control   no interface                                         │
 │ Uptime                          4660                           ││ Errors                          4660                           │╰────────────────────────────────────────────────────────────────╯
 │    6000 │                                 ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀        ││ UDP control              · Not held                            │╭ Label ─────────────────────────────────────────────────────────╮

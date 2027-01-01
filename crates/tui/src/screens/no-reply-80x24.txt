@@ -1,0 +1,24 @@
+ DSHub ○ Not connected                                     CNC Motor Controller
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Connect to an address ───────────────────────────────────────────────────────╮
+│  IP address                            Port  22009     Transport  ‹ TCP ›    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Devices on the network  0 found ─────────────────────────────────────────────╮
+│  Name                 Address               Board          Firmware  Ports   │
+│  No device replied. A firewall on this computer can drop the replies.        │
+│  I goes to the address box.                                                  │
+│  A queries all addresses of a network.                                       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile │
+│  No recent device                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  O Ports  X Disconnect
+ C Control  R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit

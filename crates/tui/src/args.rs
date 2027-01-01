@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn the_options_can_be_in_any_sequence() {
         let wanted = Options {
-            address: Some("10.0.0.21:2009".into()),
+            address: Some("10.0.0.21:22009".into()),
             udp: true,
             profile: Some("CNC".into()),
             fps: 10,
@@ -111,8 +111,8 @@ mod tests {
             ascii: false,
         };
         for text in [
-            "10.0.0.21:2009 --udp --profile CNC --fps 10 --read-only",
-            "--read-only --fps=10 --profile=CNC --udp 10.0.0.21:2009",
+            "10.0.0.21:22009 --udp --profile CNC --fps 10 --read-only",
+            "--read-only --fps=10 --profile=CNC --udp 10.0.0.21:22009",
         ] {
             assert_eq!(run(text), Ok(Parsed::Run(wanted.clone())));
         }

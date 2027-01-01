@@ -9,7 +9,7 @@ import subprocess
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
-RIG_PORTS = {2009, 2011, 2012}      # the emulator, and the default stream port
+RIG_PORTS = {22009, 22011, 22012}      # the emulator, and the default stream port
 
 
 def folder():

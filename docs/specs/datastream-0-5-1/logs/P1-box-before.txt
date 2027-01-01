@@ -1,0 +1,45 @@
+    Finished `test` profile [unoptimized] target(s) in 9.25s
+     Running unittests src/main.rs (target/debug/build/dshub-tui/4288f76c7f88c5e9/out/dshub_tui-4288f76c7f88c5e9)
+
+running 1 test
+test tests::the_address_box_uses_the_ports_of_the_settings ... FAILED
+
+failures:
+
+---- tests::the_address_box_uses_the_ports_of_the_settings stdout ----
+
+thread 'tests::the_address_box_uses_the_ports_of_the_settings' panicked at crates/tui/src/tests.rs:2377:5:
+ DSHub ○ Not connected                                                  Default
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Connect to an address ───────────────────────────────────────────────────────╮
+│  IP address                            Port  2009      Transport  ‹ TCP ›    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Devices on the network  0 found ─────────────────────────────────────────────╮
+│  Name                 Address               Board          Firmware  Ports   │
+│  No device. S scans the network, I goes to the address.                      │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile │
+│▸ –                    10.0.0.9:3009         TCP            1 Jan             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  O Ports  X Disconnect
+ C Control  R Record  P Profile  Tab View  Esc Clear  F1 Help  Q Quit
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::the_address_box_uses_the_ports_of_the_settings
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p dshub-tui --bin dshub-tui`

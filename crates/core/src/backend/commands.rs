@@ -1,21 +1,26 @@
 use crate::runtime::{AppHandle, Event};
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpStream, UdpSocket};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 use crate::communicator::{
     emit_log, make_control_packet, make_read_packet, make_sys_cmd_packet, make_write_packet,
-    run_tcp_communicator, run_udp_communicator, DeviceRequest, Origin,
+    owner_request, run_communicator, ControlStep, DeviceRequest, Link, Origin, RELEASE_TIME,
 };
 use crate::types::*;
 
-/// Upper bound for opening a transport, including the UDP liveness probe.
+/// Upper bound for opening a transport, including the first reply.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
+/// Upper bound for the first reply on TCP.
+const FIRST_REPLY_TIMEOUT: Duration = Duration::from_secs(3);
+/// The error when the device closes a new TCP connection before its first reply.
+pub const CLIENT_LIMIT: &str = "The device closed the connection at once. Possibly another client \
+     has it: a device has one TCP client at a time";
 const RECONNECT_MIN_DELAY: Duration = Duration::from_secs(1);
 const RECONNECT_MAX_DELAY: Duration = Duration::from_secs(10);
 /// Capacity of the per-connection request queue (matches the original MAX_QUEUE_SIZE).
@@ -83,6 +88,12 @@ pub struct AppState {
     pub communicator_tx: tokio::sync::Mutex<Option<mpsc::Sender<DeviceRequest>>>,
     /// Liveness heartbeat for the current connection; aborted on disconnect.
     pub heartbeat: tokio::sync::Mutex<Option<JoinHandle<()>>>,
+    /// Asks the communicator to release Control and to close the connection. The
+    /// inner sender reports the end.
+    pub close: tokio::sync::Mutex<Option<oneshot::Sender<oneshot::Sender<()>>>>,
+    /// The value of CONTROL_INTERFACE while this connection has the Control
+    /// that it took; else 0.
+    pub control_taken: AtomicI32,
     /// Current device connection info (for takeControl to know interface type)
     pub connection: tokio::sync::Mutex<Option<DeviceConnection>>,
     /// Lock-free log filter, read by the communicator on every request
@@ -118,6 +129,8 @@ impl AppState {
             metrics: LinkMetrics::default(),
             communicator_tx: tokio::sync::Mutex::new(None),
             heartbeat: tokio::sync::Mutex::new(None),
+            close: tokio::sync::Mutex::new(None),
+            control_taken: AtomicI32::new(0),
             connection: tokio::sync::Mutex::new(None),
             log_filter: Arc::new(LogFilter::new()),
             rate_limiter: RateLimiter::new(),
@@ -141,12 +154,11 @@ impl AppState {
 
 // ── Connection lifecycle ──────────────────────────────────────────────────────
 
-/// An opened, verified link to the Device.
-enum Transport {
-    Tcp(TcpStream),
-    /// A socket `connect`ed to the Device's address.
-    Udp(UdpSocket),
-}
+/// The requests for a connection, and the request to close it.
+type Queue = (
+    mpsc::Receiver<DeviceRequest>,
+    oneshot::Receiver<oneshot::Sender<()>>,
+);
 
 async fn disconnect_internal(state: &AppState) {
     if let Some(handle) = state.heartbeat.lock().await.take() {
@@ -161,6 +173,14 @@ async fn disconnect_internal(state: &AppState) {
         handle.abort();
     }
     drop(polls);
+
+    // Control must not stay with a connection that ends.
+    if let Some(close) = state.close.lock().await.take() {
+        let (done, closed) = oneshot::channel();
+        if close.send(done).is_ok() {
+            let _ = timeout(RELEASE_TIME, closed).await;
+        }
+    }
 
     // Drop the main sender → background task's rx will return None → task exits
     *state.communicator_tx.lock().await = None;
@@ -201,7 +221,21 @@ async fn probe_udp(socket: &UdpSocket) -> Result<(), String> {
     Err("No response from the device over UDP".into())
 }
 
-async fn open(params: &ReconnectParams) -> Result<Transport, String> {
+/// Waits for the first reply on a fresh TCP connection. A device accepts a
+/// second client, and then closes it with no reply.
+async fn probe_tcp(link: &mut Link) -> Result<(), String> {
+    let reply = async {
+        link.send(&make_read_packet(CMD_READ_SYS_REG, 2)).await?;
+        link.receive().await
+    };
+    match timeout(FIRST_REPLY_TIMEOUT, reply).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(_)) => Err(CLIENT_LIMIT.into()),
+        Err(_) => Err("No reply from the device over TCP".into()),
+    }
+}
+
+async fn open(params: &ReconnectParams) -> Result<Link, String> {
     let open = async {
         let remote = resolve(&params.ip, params.port).await?;
         match params.interface_type {
@@ -213,7 +247,9 @@ async fn open(params: &ReconnectParams) -> Result<Transport, String> {
                 stream
                     .set_nodelay(true)
                     .map_err(|e| format!("TCP configuration failed: {e}"))?;
-                Ok(Transport::Tcp(stream))
+                let mut link = Link::tcp(stream);
+                probe_tcp(&mut link).await?;
+                Ok(link)
             }
             InterfaceType::Udp => {
                 let local = if remote.is_ipv6() {
@@ -229,7 +265,7 @@ async fn open(params: &ReconnectParams) -> Result<Transport, String> {
                     .await
                     .map_err(|e| format!("UDP connect failed: {e}"))?;
                 probe_udp(&socket).await?;
-                Ok(Transport::Udp(socket))
+                Ok(Link::Udp(socket))
             }
         }
     };
@@ -242,13 +278,10 @@ async fn open(params: &ReconnectParams) -> Result<Transport, String> {
 /// subscriptions and the connected status. Returns `None` without publishing
 /// anything when `stop` was set meanwhile — a newer connect or a disconnect
 /// owns the state now.
-async fn activate(
-    app: &AppHandle,
-    params: &ReconnectParams,
-    stop: &AtomicBool,
-) -> Option<mpsc::Receiver<DeviceRequest>> {
+async fn activate(app: &AppHandle, params: &ReconnectParams, stop: &AtomicBool) -> Option<Queue> {
     let state = app.state();
     let (tx, rx) = mpsc::channel::<DeviceRequest>(QUEUE_CAPACITY);
+    let (close, closing) = oneshot::channel();
     let connection = DeviceConnection {
         ip: params.ip.clone(),
         port: params.port,
@@ -266,6 +299,8 @@ async fn activate(
             return None;
         }
         *sender = Some(tx.clone());
+        state.control_taken.store(0, Ordering::Release);
+        *state.close.lock().await = Some(close);
         *state.connection.lock().await = Some(connection.clone());
     }
     *state.heartbeat.lock().await = Some(spawn_heartbeat(app.clone(), tx.clone()));
@@ -285,20 +320,17 @@ async fn activate(
             params.port
         ),
     );
-    Some(rx)
+    Some((rx, closing))
 }
 
 async fn communicate(
-    transport: Transport,
-    rx: mpsc::Receiver<DeviceRequest>,
+    transport: Link,
+    (rx, closing): Queue,
     app: &AppHandle,
     params: &ReconnectParams,
 ) -> bool {
     let destination = format!("{}:{}", params.ip, params.port);
-    match transport {
-        Transport::Tcp(stream) => run_tcp_communicator(stream, rx, app.clone(), destination).await,
-        Transport::Udp(socket) => run_udp_communicator(socket, rx, app.clone(), destination).await,
-    }
+    run_communicator(transport, rx, closing, app.clone(), destination).await
 }
 
 fn status(params: &ReconnectParams, reconnecting: bool) -> DeviceConnection {
@@ -329,11 +361,11 @@ async fn supervise(
     app: AppHandle,
     params: ReconnectParams,
     stop: Arc<AtomicBool>,
-    mut transport: Transport,
-    mut rx: mpsc::Receiver<DeviceRequest>,
+    mut transport: Link,
+    mut queue: Queue,
 ) {
     loop {
-        let lost = communicate(transport, rx, &app, &params).await;
+        let lost = communicate(transport, queue, &app, &params).await;
         if stop.load(Ordering::Acquire) {
             return;
         }
@@ -345,7 +377,8 @@ async fn supervise(
         app.emit(Event::ConnectionStatus(status(&params, true)));
 
         let mut delay = RECONNECT_MIN_DELAY;
-        (transport, rx) = loop {
+        let mut limited = false;
+        (transport, queue) = loop {
             tokio::time::sleep(jittered(delay)).await;
             if stop.load(Ordering::Acquire) {
                 return;
@@ -358,10 +391,14 @@ async fn supervise(
             );
             match open(&params).await {
                 Ok(transport) => match activate(&app, &params, &stop).await {
-                    Some(rx) => break (transport, rx),
+                    Some(queue) => break (transport, queue),
                     None => return,
                 },
                 Err(e) => {
+                    if e == CLIENT_LIMIT && !limited && !stop.load(Ordering::Acquire) {
+                        limited = true;
+                        app.emit(Event::ClientLimit);
+                    }
                     emit_log(
                         &app,
                         LogLevel::Warning,
@@ -394,15 +431,7 @@ fn spawn_heartbeat(app: AppHandle, tx: mpsc::Sender<DeviceRequest>) -> JoinHandl
                 .rate_limiter
                 .acquire(state.log_filter.request_rate_limit())
                 .await;
-            let req = DeviceRequest {
-                packet: make_read_packet(CMD_READ_SYS_REG, 2),
-                command: CMD_READ_SYS_REG,
-                address: 2,
-                name: Some("CONTROL_INTERFACE".into()),
-                origin: Origin::Heartbeat,
-                in_flight: None,
-            };
-            if tx.send(req).await.is_err() {
+            if tx.send(owner_request(ControlStep::None)).await.is_err() {
                 break; // channel closed — exit silently
             }
         }
@@ -432,7 +461,13 @@ async fn queue_request(state: &AppState, req: DeviceRequest) -> Result<(), Strin
 
 // ── Operations ────────────────────────────────────────────────────────────────
 
-pub async fn start_scan(app: AppHandle, state: &AppState) -> Result<(), String> {
+/// Scans all networks with one request for each, or each address of `network`.
+pub async fn start_scan(
+    app: AppHandle,
+    port: u16,
+    network: Option<crate::scanner::Network>,
+    state: &AppState,
+) -> Result<(), String> {
     {
         let mut scanning = state.is_scanning.lock().await;
         if *scanning {
@@ -443,15 +478,16 @@ pub async fn start_scan(app: AppHandle, state: &AppState) -> Result<(), String> 
 
     let scanning_flag = Arc::clone(&state.is_scanning);
     tokio::spawn(async move {
-        crate::scanner::scan_devices(app).await;
+        crate::scanner::scan_devices(&app, port, network.as_ref()).await;
         *scanning_flag.lock().await = false;
+        app.emit(Event::ScanComplete);
     });
 
     Ok(())
 }
 
 /// Connects to `ip:port`. The port comes from the Device's discovery response
-/// or the user's explicit address; [`DEFAULT_TCP_PORT`]/[`DEFAULT_UDP_PORT`]
+/// or the user's explicit address; the default [`Ports`]
 /// apply only when neither is known. Returns once the connection is verified
 /// and published; a background supervisor then keeps it alive.
 pub async fn connect_device(
@@ -483,10 +519,10 @@ pub async fn connect_device(
         device_name,
     };
     let transport = open(&params).await?;
-    let rx = activate(&app, &params, &stop)
+    let queue = activate(&app, &params, &stop)
         .await
         .ok_or("Connection was cancelled")?;
-    tokio::spawn(supervise(app, params, stop, transport, rx));
+    tokio::spawn(supervise(app, params, stop, transport, queue));
     Ok(())
 }
 
@@ -521,9 +557,15 @@ pub async fn take_control(state: &AppState) -> Result<(), String> {
             name: Some("TAKE_CONTROL".into()),
             origin: Origin::Manual,
             in_flight: None,
+            control: ControlStep::None,
         },
     )
     .await
+}
+
+/// Releases the Control of `owner`, if it still has it.
+pub async fn release_control(owner: i32, state: &AppState) -> Result<(), String> {
+    queue_request(state, owner_request(ControlStep::Release(owner))).await
 }
 
 async fn read(state: &AppState, command: u16, address: u16, name: String) -> Result<(), String> {
@@ -536,6 +578,7 @@ async fn read(state: &AppState, command: u16, address: u16, name: String) -> Res
             name: Some(name),
             origin: Origin::Manual,
             in_flight: None,
+            control: ControlStep::None,
         },
     )
     .await
@@ -551,6 +594,7 @@ async fn write(state: &AppState, command: u16, address: u16, value: i32) -> Resu
             name: None,
             origin: Origin::Manual,
             in_flight: None,
+            control: ControlStep::None,
         },
     )
     .await
@@ -592,6 +636,7 @@ pub async fn send_sys_command(sys_cmd: u16, value: i32, state: &AppState) -> Res
             name: Some(format!("SYS_CMD_{}", sys_cmd)),
             origin: Origin::Manual,
             in_flight: None,
+            control: ControlStep::None,
         },
     )
     .await

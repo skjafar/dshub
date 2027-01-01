@@ -1,0 +1,30 @@
+ DSHub ○ Not connected                                                         CNC Motor Controller
+  1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
+╭ Connect to an address ───────────────────────────────────────────────────────────────────────────╮
+│  IP address                            Port  22009     Transport  ‹ TCP ›                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Devices on the network  0 found ─────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Board          Firmware  Ports                       │
+│  No device replied. A firewall on this computer can drop the replies.                            │
+│  I goes to the address box.                                                                      │
+│  A queries all addresses of a network.                                                           │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile                     │
+│  No recent device                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Enter Connect  T TCP/UDP  S Scan  I Address  O Ports  X Disconnect  C Control  R Record
+ P Profile  Tab View  Esc Clear  F1 Help  Q Quit

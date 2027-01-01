@@ -143,7 +143,7 @@ impl Desktop {
             // record the stream, and "poll-record" is "poll" with a recording.
             let text = std::env::var("DSHUB_SMOKE_STREAM").unwrap_or_default();
             let mut parts = text.split(' ');
-            let port = parts.next().and_then(|v| v.parse().ok()).unwrap_or(2012);
+            let port = parts.next().and_then(|v| v.parse().ok()).unwrap_or(22012);
             let span = parts.next().and_then(|v| v.parse().ok()).unwrap_or(1.);
             self.saved.preferences.dark = parts.next() != Some("light");
             let names = include_str!("../../docs/specs/scripts/sce-cc-flags.json");
@@ -185,7 +185,7 @@ impl Desktop {
             if layout == "split-poll" {
                 self.session.send(Action::Connect(
                     "127.0.0.1".into(),
-                    crate::types::DEFAULT_TCP_PORT,
+                    crate::types::Ports::default().tcp,
                     false,
                 ));
                 return;
@@ -206,7 +206,7 @@ impl Desktop {
         }
         self.session.send(Action::Connect(
             "127.0.0.1".into(),
-            crate::types::DEFAULT_TCP_PORT,
+            crate::types::Ports::default().tcp,
             false,
         ));
         self.session.send(Action::Control);

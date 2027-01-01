@@ -38,7 +38,7 @@ The application stores its own native settings. It does not automatically read W
 
 ## Reproduce native rendering checks
 
-On a Linux desktop with Python 3 and free TCP 2009 / UDP 2011:
+On a Linux desktop with Python 3 and free TCP 22009 / UDP 22011:
 
 ```sh
 bash tests/native-smoke.sh                       # all scenes, screenshots in target/native-smoke/

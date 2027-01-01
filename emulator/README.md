@@ -9,8 +9,8 @@ python3 emulator/dshub_emulator.py
 cargo run --locked
 ```
 
-Select **CNC Motor Controller**, connect to `127.0.0.1` with TCP (2009) or UDP
-(2011), and take Control. UDP discovery also uses port 2011.
+Select **CNC Motor Controller**, connect to `127.0.0.1` with TCP (22009) or UDP
+(22011), and take Control. UDP discovery also uses port 22011.
 
 The emulator listens on every interface by default, so DSHub can reach it from
 this machine (`127.0.0.1`) or from another machine on the network; it prints
@@ -23,6 +23,14 @@ launcher scripts pass their arguments through (`./run_emulator.sh --local`).
 To test how DSHub copes with a slow or lossy link, add `--latency-ms 20` to
 delay every reply, or `--drop-rate 0.2` to leave a share of UDP requests
 unanswered (`--seed 1` makes the drops repeatable).
+
+The emulator has the rules and the default ports of the datastream library
+0.5.1.0. `--library 0.3` gives those of 0.3.3.1 (TCP 2009, UDP 2011): a request
+for Control always takes it, Control does not end with the TCP connection, a
+partial TCP packet is refused with -3, and there is no -10. `--tcp-port` and
+`--udp-port` set other ports, and `--refuse-control` refuses each request for
+Control.
+
 Open the Dashboard pane and select **CNC Control**, **Monitoring**, or
 **Motion tuning**. Existing saved profiles can use **Add CNC panels** to append
 the panels while retaining their dashboards. Map changes still require binding
@@ -37,26 +45,26 @@ spindle, and parameter writes require confirmation in the dashboard.
 
 ## Wire contract
 
-Protocol v0.2.4 uses **8-byte little-endian packets**, answered as the datastream library 0.3.3.1 answers them (see [PROTOCOL.md](../PROTOCOL.md)):
+The protocol uses **8-byte little-endian packets**, answered as the datastream library 0.5.1.0 answers them (see [PROTOCOL.md](../PROTOCOL.md)):
 
 - Request: `type: u16`, `address: u16`, `value: i32` (`<HHi`).
 - Response: `status: i16`, `address: u16`, `value: i32` (`<hHi`).
 - Types: 0 system command, 1/2 user register read/write, 3/4 parameter read/write,
-  5 take Control, 6 system register read, 7 system register write (always refused).
+  5 take or release Control, 6 system register read, 7 system register write (always refused).
 - Successful statuses echo the request type, except system register reads,
   which answer 1 (`READ_REGISTER_OK`). Negative status means refusal: -1 command
   failed or unknown, -2 unknown type, -3 wrong datagram size, -4 invalid address,
-  -5 read-only, -6 not in Control. A writable register or a parameter in range
-  always takes the written value, as in the library; the controller decides what
-  the value does.
-- Writes and system commands require Control on the requesting transport.
-  Take Control gives Control to the transport it arrives on; its value is
-  ignored and there is no release.
+  -5 read-only, -6 not in Control, -10 value refused. The emulator refuses a
+  negative jog distance and a parameter that the controller cannot use. It takes
+  each other value in range; the controller decides what the value does.
+- Writes and system commands require Control on the requesting transport. A type 5
+  request with value 0 releases Control, also that of a different interface; it is
+  refused (-6) if nobody has Control. Each other value gives Control to the
+  transport on which the request arrives. Control on TCP ends with the connection.
 - Discovery answers with the library's 44-byte response (MAC at offset 20).
-- TCP serves one client at a time; another connection is closed at once.
-  Each receive takes at most one frame's bytes, and a shorter one is answered
-  with -3 and discarded, as the library does.
-- A wrong-size frame is answered with -3 and address 0.
+- TCP serves one client at a time; another connection is closed after 50 ms. Partial
+  packets are joined, and the replies to all requests of one receive go out together.
+- A wrong-size UDP datagram is answered with -3 and address 0.
 - Reset firmware (65002) restarts the emulated device without a reply; a TCP
   client loses its connection.
 
@@ -109,7 +117,7 @@ current positions. Reset is refused until motion has stopped and leaves drives d
 
 Flash commands save/load a parameter snapshot in memory. Firmware reset restores
 that snapshot, clears motion state, and releases Control. Snapshots do not survive
-emulator process exit. Parameters store any value, as the library does; where
+emulator process exit. With `--library 0.3`, parameters store any value; where
 the controller cannot use one (a non-finite or negative gain, or a speed,
 acceleration or scaling of 0 or less) it uses that parameter's default. A
 negative jog distance does not jog.

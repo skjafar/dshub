@@ -1,0 +1,24 @@
+ DSHub ○ Not connected                                     CNC Motor Controller
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Connect to an address ───────────────────────────────────────────────────────╮
+│  IP address                            Port  22009     Transport  ‹ TCP ›    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Devices on the network  0 found ─────────────────────────────────────────────╮
+│  Name                 Address               Board          Firmware  Ports   │
+│  No de╔ Default ports ═══════════════════════════════════════════════╗       │
+│       ║ TCP     22009▏  data                                         ║       │
+│       ║ UDP     22011   data and scan                                ║       │
+│       ║ Stream  22012   samples, over UDP                            ║       │
+│       ║                                                              ║       │
+│       ║ For the scan and for an address with no port. An empty field ║       │
+│       ║ gives the default port.                                      ║       │
+│       ╚══════════════════════════════════════════════════════════════╝       │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile │
+│  No recent device                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Next field  Enter Use  Esc Cancel
+

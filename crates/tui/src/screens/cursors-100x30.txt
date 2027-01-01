@@ -1,4 +1,4 @@
- DSHub * Connected  CNC-01  10.0.0.21:2009 TCP  - Monitoring only              CNC Motor Controller
+ DSHub * Connected  CNC-01  10.0.0.21:22009 TCP  - Control: nobody             CNC Motor Controller
   1 Registers  2 Parameters  3 System  4 Commands  5 Plot  6 Dashboard  7 Stream  8 Log  D Connect
 + Plot 1 of 4  60 s  = Paused at hh:mm:ss  Y auto  ~ 200 ms ---------------------------------------+
 |    6000|              222222222222222222222222222222222222222222222222222222222222222222222222212|

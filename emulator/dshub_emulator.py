@@ -32,9 +32,13 @@ from typing import Dict, List, Optional, Tuple
 DS_DISCOVERY_MAGIC = 0xDEADBEEF
 DS_DISCOVERY_REQUEST = 0x01
 DS_DISCOVERY_RESPONSE = 0x02
-DISCOVERY_PORT = 2011
-DEFAULT_TCP_PORT = 2009
-DEFAULT_UDP_PORT = 2011
+# The default ports of datastream library 0.5.1.0. The UDP port is also the
+# discovery port.
+DEFAULT_TCP_PORT = 22009
+DEFAULT_UDP_PORT = 22011
+# The default ports before library 0.5.1.0 (`--library 0.3`).
+OLD_TCP_PORT = 2009
+OLD_UDP_PORT = 2011
 
 # Command Types (type field in RX packet, u16)
 CMD_SYS_COMMAND             = 0
@@ -59,6 +63,7 @@ STATUS_PACKET_SIZE_ERROR    = -3
 STATUS_ADDRESS_ERROR        = -4
 STATUS_PERMISSION_ERROR     = -5
 STATUS_CONTROL_ERROR        = -6
+STATUS_VALUE_ERROR          = -10
 
 # Control Interface States
 CONTROL_UNDECIDED           = 0
@@ -66,6 +71,7 @@ CONTROL_TCP_DATASTREAM      = 1
 CONTROL_UDP_DATASTREAM      = 2
 CONTROL_TCP_CLI             = 101
 CONTROL_USB                 = 102
+CONTROL_PANEL               = 103
 
 # Library System Commands (for CMD_SYS_COMMAND, address field, u16)
 # Range 65000-65535 reserved for library use (v0.2.2+)
@@ -580,13 +586,15 @@ class ParameterMap:
         speed or acceleration of 0 or less, a gain that is not a finite
         non-negative float, or zero steps per mm) gives way to the default."""
         value = self.read(address)
+        return value if self.valid(address, value) else self.defaults[address]
+
+    @staticmethod
+    def valid(address: int, value: int) -> bool:
+        """Whether the controller can use the value."""
         if 6 <= address <= 17:
             decoded = struct.unpack('<f', struct.pack('<i', value))[0]
-            if not math.isfinite(decoded) or decoded < 0 or (address >= 15 and decoded == 0):
-                return self.defaults[address]
-        elif address <= 21 and value <= 0:
-            return self.defaults[address]
-        return value
+            return math.isfinite(decoded) and decoded >= 0 and not (address >= 15 and decoded == 0)
+        return address > 21 or value > 0
 
     def get_mac_address(self) -> bytes:
         return bytes([0x02, 0x00, 0x00, 0x00, 0x00, 0x01])
@@ -615,7 +623,16 @@ class DSHubEmulator:
     def __init__(self, board_name: str = "DSHub Emulator", board_type: int = 1,
                  firmware_version: int = 0x0100, host: str = '127.0.0.1',
                  latency_ms: float = 0.0, drop_rate: float = 0.0,
-                 seed: Optional[int] = None):
+                 seed: Optional[int] = None, library: str = '0.5',
+                 tcp_port: Optional[int] = None, udp_port: Optional[int] = None,
+                 refuse_control: bool = False):
+        # The rules of the datastream library: '0.3' (0.3.3.1) or '0.5' (0.5.1.0).
+        self.new_rules = library == '0.5'
+        self._tcp_port = tcp_port
+        self._udp_port = udp_port
+        # Fault injection: refuse each Take Control, as the library does for a
+        # task that is not registered.
+        self.refuse_control = refuse_control
         # Listen address for TCP and UDP: 0.0.0.0 serves this machine and the
         # network, 127.0.0.1 this machine only.
         self.host = host
@@ -650,6 +667,14 @@ class DSHubEmulator:
         print(f"DSHub Emulator initialized: {board_name}")
         print(f"Board Type: {board_type}, Firmware: 0x{firmware_version:04X}")
 
+    @property
+    def tcp_port(self) -> int:
+        return self._tcp_port or (DEFAULT_TCP_PORT if self.new_rules else OLD_TCP_PORT)
+
+    @property
+    def udp_port(self) -> int:
+        return self._udp_port or (DEFAULT_UDP_PORT if self.new_rules else OLD_UDP_PORT)
+
     def start(self):
         self.running = True
         threading.Thread(target=self._discovery_service, daemon=True).start()
@@ -657,8 +682,8 @@ class DSHubEmulator:
         threading.Thread(target=self._motion_update_thread, daemon=True).start()
 
         print(f"\nEmulator started successfully!")
-        print(f"Discovery/UDP: port {DISCOVERY_PORT}")
-        print(f"TCP Data:      port {DEFAULT_TCP_PORT}")
+        print(f"Discovery/UDP: port {self.udp_port}")
+        print(f"TCP Data:      port {self.tcp_port}")
         if self.host in ('0.0.0.0', ''):
             print(f"Reachable at:  {', '.join(_local_addresses())} (and 127.0.0.1)")
             print("               The protocol has no authentication; use trusted networks only.")
@@ -679,9 +704,9 @@ class DSHubEmulator:
             self.discovery_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             self.discovery_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self.discovery_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            self.discovery_socket.bind(('' if self.host == '0.0.0.0' else self.host, DISCOVERY_PORT))
+            self.discovery_socket.bind(('' if self.host == '0.0.0.0' else self.host, self.udp_port))
             self.discovery_socket.settimeout(1.0)
-            print(f"[Discovery/UDP] Listening on UDP port {DISCOVERY_PORT}")
+            print(f"[Discovery/UDP] Listening on UDP port {self.udp_port}")
 
             while self.running:
                 try:
@@ -721,7 +746,7 @@ class DSHubEmulator:
         # requester. Connecting a UDP socket sends nothing.
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-                probe.connect((requester, DISCOVERY_PORT))
+                probe.connect((requester, self.udp_port))
                 return probe.getsockname()[0]
         except OSError:
             return '127.0.0.1'
@@ -738,7 +763,7 @@ class DSHubEmulator:
             DS_DISCOVERY_MAGIC, DS_DISCOVERY_RESPONSE,
             self.board_type, self.firmware_version,
             board_id, ip_uint32,
-            DEFAULT_TCP_PORT, DEFAULT_UDP_PORT)
+            self.tcp_port, self.udp_port)
         response += mac + b'\x00\x00'
         response += self.board_name.encode('ascii')[:15].ljust(16, b'\x00')
 
@@ -749,9 +774,9 @@ class DSHubEmulator:
         try:
             self.tcp_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.tcp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            self.tcp_socket.bind((self.host, DEFAULT_TCP_PORT))
+            self.tcp_socket.bind((self.host, self.tcp_port))
             self.tcp_socket.listen(1)
-            print(f"[TCP] Listening on {self.host}:{DEFAULT_TCP_PORT}")
+            print(f"[TCP] Listening on {self.host}:{self.tcp_port}")
 
             while self.running:
                 try:
@@ -760,11 +785,18 @@ class DSHubEmulator:
                     # One client at a time, as the library serves them; a
                     # client that just left gets a moment to be torn down.
                     if self.tcp_client_active.is_set():
-                        time.sleep(0.2)
+                        time.sleep(0.05 if self.new_rules else 0.2)
                     if self.tcp_client_active.is_set():
                         print(f"[TCP] Refused {addr[0]}:{addr[1]}: another client is connected")
                         client.close()
                         continue
+                    # The firmware (FreeRTOS+TCP) checks a silent client each 5 s
+                    # and ends the connection after some checks with no reply.
+                    if self.new_rules and hasattr(socket, 'TCP_KEEPIDLE'):
+                        client.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                        client.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 5)
+                        client.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 5)
+                        client.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
                     self.tcp_client_active.set()
                     print(f"[TCP] Client connected from {addr[0]}:{addr[1]}")
                     threading.Thread(target=self._handle_tcp_client,
@@ -778,16 +810,43 @@ class DSHubEmulator:
             print(f"[TCP] Failed to start: {e}")
 
     def _handle_tcp_client(self, client: socket.socket, addr: Tuple[str, int]):
-        """Serves one TCP client the way the library does: each receive takes
-        at most one frame's bytes, and a short one is answered with
-        PACKET_SIZE_ERROR and discarded, never joined with the next."""
+        """Serves one TCP client the way the library does. Library 0.5 joins
+        the parts of a packet, answers all requests of one receive with one
+        send, and releases Control when the client leaves. In library 0.3 each
+        receive takes at most one frame's bytes, and a short one is answered
+        with PACKET_SIZE_ERROR and discarded, never joined with the next."""
+        rest = b''
         try:
             client.settimeout(1.0)
             while self.running:
                 try:
-                    data = client.recv(8)
+                    data = client.recv(1024 - len(rest) if self.new_rules else 8)
                     if not data:
                         break
+                    if self.new_rules:
+                        data = rest + data
+                        end = len(data) - len(data) % 8
+                        rest = data[end:]
+                        replies = b''
+                        restart = False
+                        for i in range(0, end, 8):
+                            # A system command can restart the device: the
+                            # replies of the earlier requests go out first.
+                            if data[i:i + 2] == b'\0\0' and replies:
+                                client.sendall(replies)
+                                replies = b''
+                            response = self._process_packet(data[i:i + 8], 'TCP', addr)
+                            if response is RESTART:
+                                restart = True
+                                break
+                            replies += response or b''
+                        if restart:
+                            break
+                        if replies:
+                            if self.latency:
+                                time.sleep(self.latency)
+                            client.sendall(replies)
+                        continue
                     if len(data) < 8:
                         client.sendall(self._size_error())
                         continue
@@ -804,6 +863,11 @@ class DSHubEmulator:
                     print(f"[TCP] Client error: {e}")
                     break
         finally:
+            if self.new_rules:
+                with self.lock:
+                    if self.system_registers.read(SYSREG_CONTROL_INTERFACE) == CONTROL_TCP_DATASTREAM:
+                        self.system_registers.set_control_interface(CONTROL_UNDECIDED)
+                        print("[TCP] The client in Control left: Control released")
             client.close()
             self.tcp_client_active.clear()
             print(f"[TCP] Client disconnected from {addr[0]}:{addr[1]}")
@@ -927,11 +991,15 @@ class DSHubEmulator:
                 response = _pack_response(STATUS_READ_REGISTER_OK, address, reg_value)
 
             elif command == CMD_WRITE_REGISTER:
-                # Like dsSetRegister(), a writable register in range always
-                # takes the value; firmware cannot refuse it with a status.
+                # Like dsSetRegister(), a writable register in range takes the
+                # value. Since library 0.3.4.0 the firmware can refuse it: here
+                # a negative jog distance.
                 # The controller decides what a setpoint does: a homing axis
                 # ignores it and ends homed with its home value, and E-stop
                 # reset replaces setpoints with the current positions.
+                if self.new_rules and address == REG_JOG_DISTANCE and value < 0:
+                    self.system_registers.increment_error_count()
+                    return _pack_response(STATUS_VALUE_ERROR, address, 0)
                 success = self.user_registers.write(address, value)
                 if not success:
                     if address < USER_REG_READ_ONLY_COUNT:
@@ -953,6 +1021,9 @@ class DSHubEmulator:
                 response = _pack_response(STATUS_READ_PARAMETER_OK, address, param_value)
 
             elif command == CMD_WRITE_PARAMETER:
+                if self.new_rules and 0 <= address <= 24 and not self.parameters.valid(address, value):
+                    self.system_registers.increment_error_count()
+                    return _pack_response(STATUS_VALUE_ERROR, address, 0)
                 success = self.parameters.write(address, value)
                 if not success:
                     print(f"[{interface}] {ts} Write Parameter[{address}] FAILED")
@@ -964,9 +1035,18 @@ class DSHubEmulator:
 
             elif command == CMD_TAKE_CONTROL:
                 # Like the library: Control goes to the transport the request
-                # arrived on; the value is ignored and there is no release.
-                self.system_registers.set_control_interface(expected_control)
-                print(f"[{interface}] {ts} Take Control -> {interface}_DATASTREAM")
+                # arrived on. In library 0.5 the value 0 releases Control, also
+                # that of another interface. Library 0.3 ignores the value.
+                owner = self.system_registers.read(SYSREG_CONTROL_INTERFACE)
+                release = self.new_rules and value == 0
+                if self.refuse_control or (release and owner == CONTROL_UNDECIDED):
+                    self.system_registers.increment_error_count()
+                    print(f"[{interface}] {ts} Control request (value={value}) REFUSED")
+                    return _pack_response(STATUS_CONTROL_ERROR, address, 0)
+                self.system_registers.set_control_interface(
+                    CONTROL_UNDECIDED if release else expected_control)
+                print(f"[{interface}] {ts} " + ("Release Control" if release else
+                      f"Take Control -> {interface}_DATASTREAM"))
                 response = _pack_response(STATUS_CONTROL_OK, address, 0)
 
             elif command == CMD_READ_SYSTEM_REGISTER:
@@ -1033,7 +1113,7 @@ def _local_addresses() -> List[str]:
     try:
         # Connecting a UDP socket sends nothing; it only picks the outgoing interface.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-            probe.connect(('192.0.2.1', DISCOVERY_PORT))
+            probe.connect(('192.0.2.1', DEFAULT_UDP_PORT))
             found.append(probe.getsockname()[0])
     except OSError:
         pass
@@ -1058,6 +1138,15 @@ def main():
     parser.add_argument(
         '--seed', type=int, default=None,
         help="seed for --drop-rate, for repeatable runs")
+    parser.add_argument(
+        '--library', choices=['0.3', '0.5'], default='0.5',
+        help="rules and default ports of the datastream library: 0.5 (0.5.1.0, "
+             "TCP 22009, UDP 22011; the default) or 0.3 (0.3.3.1, TCP 2009, UDP 2011)")
+    parser.add_argument('--tcp-port', type=int, help="TCP port (default: from --library)")
+    parser.add_argument('--udp-port', type=int,
+                        help="UDP and discovery port (default: from --library)")
+    parser.add_argument('--refuse-control', action='store_true',
+                        help="refuse each request for Control (-6)")
     args = parser.parse_args()
 
     print("\n" + "="*60)
@@ -1076,6 +1165,10 @@ def main():
         latency_ms=args.latency_ms,
         drop_rate=args.drop_rate,
         seed=args.seed,
+        library=args.library,
+        tcp_port=args.tcp_port,
+        udp_port=args.udp_port,
+        refuse_control=args.refuse_control,
     )
     if args.latency_ms or args.drop_rate:
         print(f"Fault injection: {args.latency_ms:g} ms latency, "

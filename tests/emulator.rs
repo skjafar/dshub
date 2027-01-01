@@ -43,7 +43,7 @@ async fn write_ack(app: &AppHandle, address: u16) -> WriteAck {
     }
 }
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "launches the Python emulator and binds TCP 2009 / UDP 2011"]
+#[ignore = "launches the Python emulator and binds TCP 22009 / UDP 22011"]
 async fn native_backend_tcp_udp_control_reads_writes_commands_and_subscriptions() {
     let emulator = Emulator(
         Command::new("python3")
@@ -59,9 +59,9 @@ async fn native_backend_tcp_udp_control_reads_writes_commands_and_subscriptions(
         commands::connect_device(
             "127.0.0.1".into(),
             if interface == InterfaceType::Tcp {
-                DEFAULT_TCP_PORT
+                Ports::default().tcp
             } else {
-                DEFAULT_UDP_PORT
+                Ports::default().udp
             },
             interface.clone(),
             Some("Test emulator".into()),

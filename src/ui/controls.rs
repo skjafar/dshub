@@ -204,23 +204,45 @@ pub fn device_chip(ui: &egui::Ui, session: &super::session::Session) -> egui::te
     job
 }
 
-/// The Control state beside the device chip: a lock and a word, so the
+/// The Control state: a lock and the interface that has Control, so the
 /// permission to write is clear from across the room in both themes.
-pub fn control_segment(ui: &mut egui::Ui, controlled: bool) -> egui::Response {
-    let (role, icon, text, hover) = if controlled {
+pub fn control_segment(ui: &mut egui::Ui, session: &super::session::Session) -> egui::Response {
+    let (role, icon, text, hover) = if session.controlled() {
+        let (text, hover) = if session.shares_control() {
+            (
+                "Control held (shared on UDP)".to_string(),
+                "This session may write values and send commands. So can each other UDP \
+                 client of this device: the device knows only the transport.",
+            )
+        } else {
+            (
+                "Control held".to_string(),
+                "This session may write values and send commands",
+            )
+        };
         (
             Role::Accent,
             super::icons::UNLOCKED,
-            "Control held",
-            "This session may write values and send commands",
+            text,
+            hover.to_string(),
         )
     } else {
+        let owner = session.control_owner();
+        let hover = match owner {
+            0 => "No interface has Control. Writes and commands are blocked until you take it."
+                .to_string(),
+            owner => format!(
+                "Now {} has Control. This session did not take it, so writes and commands are \
+                 blocked.",
+                super::session::control_interface_name(owner)
+            ),
+        };
+        let name = super::session::control_interface_short(owner);
         (
             Role::Warn,
             super::icons::LOCKED,
-            "Read-only",
-            "Another interface holds Control, or this session has not taken it. \
-             Writes and commands are blocked.",
+            format!("Control: {name}"),
+            hover,
         )
     };
     let color = colors::role(ui, role);

@@ -4,6 +4,7 @@ use crate::{
     plot::{self, Plot},
     stream,
 };
+use dshub_core::types::Ports;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -22,6 +23,8 @@ pub struct Settings {
     pub plots: BTreeMap<String, Vec<Plot>>,
     /// The Stream view: the last start dialog, the window and the channels.
     pub stream: dshub_core::stream_view::Settings,
+    /// The ports for the scan and for an address with no port.
+    pub ports: Ports,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -32,6 +35,7 @@ impl Default for Settings {
             plot_ms: 200,
             plots: BTreeMap::new(),
             stream: stream::default_settings(),
+            ports: Ports::default(),
         }
     }
 }
@@ -70,6 +74,7 @@ impl Settings {
                     s.plot_ms = Self::default().plot_ms;
                 }
                 stream::check(&mut s.stream);
+                s.ports = s.ports.checked();
                 s.recent.truncate(Self::RECENT);
                 (s, None)
             }
@@ -117,7 +122,7 @@ mod tests {
         let mut settings = Settings::default();
         for n in 0..8 {
             settings.remember(Recent {
-                address: format!("10.0.0.{n}:2009"),
+                address: format!("10.0.0.{n}:22009"),
                 udp: false,
                 name: None,
                 profile: Some("default".into()),
@@ -125,7 +130,7 @@ mod tests {
             });
         }
         assert_eq!(settings.recent.len(), 6);
-        assert_eq!(settings.recent[0].address, "10.0.0.7:2009");
+        assert_eq!(settings.recent[0].address, "10.0.0.7:22009");
         settings.change_poll(true);
         assert_eq!(settings.poll_ms, 1000);
         settings.save(&path).unwrap();

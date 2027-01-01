@@ -2,6 +2,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import pathlib
 import struct
 import socket
@@ -17,7 +18,8 @@ spec.loader.exec_module(d)
 
 class CNCBehavior(unittest.TestCase):
     def setUp(self):
-        self.device = d.DSHubEmulator()
+        # The rules of library 0.3; the class LibraryRules has the present ones.
+        self.device = d.DSHubEmulator(library='0.3')
         self.c = self.device.cnc_controller
         self.r = self.device.user_registers
         self.p = self.device.parameters
@@ -223,7 +225,7 @@ class CNCBehavior(unittest.TestCase):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reserve:
             reserve.bind(('127.0.0.1', 0))
             udp_port = reserve.getsockname()[1]
-        with patch.object(d, 'DEFAULT_TCP_PORT', tcp_port), patch.object(d, 'DEFAULT_UDP_PORT', udp_port), patch.object(d, 'DISCOVERY_PORT', udp_port):
+        with patch.object(d, 'OLD_TCP_PORT', tcp_port), patch.object(d, 'OLD_UDP_PORT', udp_port):
             self.device.start()
             try:
                 deadline = time.monotonic() + 3
@@ -311,6 +313,80 @@ class CNCBehavior(unittest.TestCase):
         self.c.handle_sys_command(0, 0)
         self.c.handle_sys_command(20, 0)
         self.assertEqual(self.r.read(10), before)
+
+
+class LibraryRules(unittest.TestCase):
+    """The rules of datastream library 0.5.1.0 (`--library 0.5`)."""
+    def setUp(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.device = d.DSHubEmulator(library='0.5')
+        self.assertEqual((self.device.tcp_port, self.device.udp_port), (22009, 22011))
+        # Independent ports, so that a running device is not disturbed.
+        with socket.socket() as tcp, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            tcp.bind(('127.0.0.1', 0))
+            udp.bind(('127.0.0.1', 0))
+            self.device._tcp_port = tcp.getsockname()[1]
+            self.device._udp_port = udp.getsockname()[1]
+        self.device.start()
+        self.addCleanup(self.device.stop)
+
+    def connect(self):
+        for _ in range(200):
+            try:
+                client = socket.create_connection(('127.0.0.1', self.device.tcp_port), timeout=2)
+                self.addCleanup(client.close)
+                return client
+            except ConnectionRefusedError:
+                time.sleep(.01)
+        self.fail('no connection')
+
+    def reply(self, client):
+        data = b''
+        while len(data) < 8:
+            part = client.recv(8 - len(data))
+            self.assertTrue(part, 'the device closed the connection')
+            data += part
+        return struct.unpack('<hHi', data)
+
+    def test_protocol_vectors(self):
+        vectors = json.loads((pathlib.Path(__file__).parent / 'protocol-vectors.json').read_text())
+        client = self.connect()
+        for v in vectors['vectors'] + vectors['vectors_0_5']:
+            client.sendall(struct.pack('<HHi', *v['request']))
+            for want, got in zip(v['response'], self.reply(client)):
+                if want is not None:
+                    self.assertEqual(got, want, v['name'])
+
+    def test_partial_and_joined_packets(self):
+        client = self.connect()
+        take, read = struct.pack('<HHi', 5, 0, 1), struct.pack('<HHi', 6, 2, 0)
+        client.sendall(take[:3])
+        time.sleep(.05)
+        client.sendall(take[3:] + read + read[:5])
+        self.assertEqual(self.reply(client), (5, 0, 0))
+        self.assertEqual(self.reply(client), (1, 2, 1))
+        client.sendall(read[5:])
+        self.assertEqual(self.reply(client), (1, 2, 1))
+
+    def test_tcp_control_ends_with_the_connection_and_a_second_client_is_closed(self):
+        first = self.connect()
+        first.sendall(struct.pack('<HHi', 5, 0, 1))
+        self.assertEqual(self.reply(first)[0], 5)
+        second = self.connect()
+        try:
+            self.assertEqual(second.recv(8), b'')
+        except ConnectionResetError:
+            pass
+        self.assertEqual(self.device.system_registers.read(2), 1)
+        first.close()
+        time.sleep(.1)
+        self.assertEqual(self.device.system_registers.read(2), 0)
+        # The Control of a different interface does not change.
+        third = self.connect()
+        self.device.system_registers.set_control_interface(d.CONTROL_UDP_DATASTREAM)
+        third.close()
+        time.sleep(.1)
+        self.assertEqual(self.device.system_registers.read(2), 2)
 
 
 if __name__ == '__main__':

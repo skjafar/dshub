@@ -1,0 +1,24 @@
+ DSHub ○ Not connected                                     CNC Motor Controller
+  1 Reg  2 Par  3 Sys  4 Cmd  5 Plot  6 Dash  7 Strm  8 Log  D Connect
+╭ Connect to an address ───────────────────────────────────────────────────────╮
+│  IP address                            Port  22009     Transport  ‹ TCP ›    │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Devices on the network  0 found ─────────────────────────────────────────────╮
+│  Name ╔ Query all addresses ═════════════════════════════════════════╗orts   │
+│  No de║ Query all 254 addresses of a network?                        ║       │
+│  I goe║                                                              ║       │
+│  A que║ ▸ eth0 10.0.0.0/24                                           ║       │
+│       ║   wlan0 192.168.1.0/24                                       ║       │
+│       ║                                                              ║       │
+│       ║ On a company or guest network, the administrator can see     ║       │
+│       ║ this as an attack. Use it only on your own network, or with  ║       │
+│       ║ permission.                                                  ║       │
+│       ╚══════════════════════════════════════════════════════════════╝       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭ Recent ──────────────────────────────────────────────────────────────────────╮
+│  Name                 Address               Transport      Used      Profile │
+│  No recent device                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ↑↓ Select  Enter Query  Esc Cancel
+
