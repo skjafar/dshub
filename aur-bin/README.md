@@ -36,12 +36,19 @@ Launch DSHub from your application launcher or run:
 dshub
 ```
 
+To use DSHub in a terminal or over SSH, run:
+
+```bash
+dshub-tui
+```
+
 There is no service to start, no browser to open. DSHub is a self-contained desktop application.
 
 ## Installed Files
 
 ```
-/usr/bin/dshub                              # Application binary
+/usr/bin/dshub                              # Desktop application
+/usr/bin/dshub-tui                          # DSHub in a terminal
 /usr/share/applications/dshub.desktop       # Desktop entry
 /usr/share/icons/hicolor/128x128/apps/dshub.png  # Icon
 /usr/share/licenses/dshub-bin/LICENSE
@@ -73,9 +80,9 @@ sudo pacman -S --needed base-devel
 ```
 
 The PKGBUILD:
-1. Downloads the pre-built binary from the GitHub release
+1. Downloads the pre-built binaries from the GitHub release
 2. Downloads the source tarball for icons and desktop file
-3. Installs the binary, desktop entry, and icons
+3. Installs the binaries, desktop entry, and icons
 
 ## Firewall Notes
 
