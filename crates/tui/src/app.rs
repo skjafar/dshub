@@ -2159,8 +2159,10 @@ impl App {
     /// Completes the recordings, releases Control and disconnects. It waits at
     /// most 0.25 s for the device, and 10 s for the file of a stream.
     pub fn close(&mut self) {
-        // The device of the stream first: it sends until it knows.
-        self.stream.close();
+        // The device of the stream first: it sends until it knows. The file of
+        // the stream is last, because Windows gives only some seconds after
+        // its window closes.
+        self.stream.stop();
         if self.session.recording.is_some() {
             // The last readings are not in the file yet.
             self.drain();
@@ -2169,6 +2171,7 @@ impl App {
             self.session.toggle_recording();
         }
         self.session.close();
+        self.stream.close();
     }
 }
 

@@ -341,9 +341,39 @@ fn watch_signals(app: &App, tx: mpsc::Sender<Message>) {
         Message::End(End::Signal("SIGINT"))
     });
 }
+/// Windows ends the program when the handler of a closed window returns, or
+/// after approximately 5 s. The handler of tokio does not return, so the normal
+/// end of the program has this time.
+///
 /// Windows has no signal for a new size, so a task compares the size.
-#[cfg(not(unix))]
+#[cfg(windows)]
 fn watch_signals(app: &App, tx: mpsc::Sender<Message>) {
+    use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close, ctrl_logoff, ctrl_shutdown};
+    macro_rules! watch {
+        ($signal:expr, $name:literal) => {
+            match $signal {
+                Ok(mut signal) => {
+                    let tx = tx.clone();
+                    app.session._runtime.spawn(async move {
+                        if signal.recv().await.is_some() {
+                            let _ = tx.send(Message::End(End::Signal($name)));
+                            // A dropped receiver gives the next event to the
+                            // standard handler, which ends the program.
+                            std::future::pending::<()>().await;
+                        }
+                    });
+                }
+                Err(e) => log::warn!("No signal for \"{}\": {e}", $name),
+            }
+        };
+    }
+    watch!(ctrl_close(), "the window closed");
+    watch!(ctrl_break(), "Ctrl+Break");
+    // The key Ctrl+C is an input. This signal comes from another program.
+    watch!(ctrl_c(), "Ctrl+C");
+    // Windows sends these two only to some programs.
+    watch!(ctrl_logoff(), "the user logs off");
+    watch!(ctrl_shutdown(), "Windows stops");
     app.session._runtime.spawn(async move {
         let mut old = area();
         loop {

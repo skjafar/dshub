@@ -240,14 +240,24 @@ class WindowsTerminal:
 
 class Device(threading.Thread):
     """A device with registers, on a free port of 127.0.0.1."""
-    def __init__(self):
+    def __init__(self, udp=False):
         super().__init__(daemon=True)
-        self.server = socket.create_server(('127.0.0.1', 0))
+        self.udp = udp
+        self.server = socket.socket(type=socket.SOCK_DGRAM) if udp else socket.create_server(('127.0.0.1', 0))
+        if udp:
+            self.server.bind(('127.0.0.1', 0))
         self.address = '127.0.0.1:%d' % self.server.getsockname()[1]
         self.values, self.changes, self.control, self.closed = {13: 6000}, [], 0, threading.Event()
         self.start()
 
     def run(self):
+        while self.udp:
+            try:
+                data, client = self.server.recvfrom(64)
+            except ConnectionResetError:
+                continue  # Windows tells here that the client is gone.
+            if len(data) == 8:
+                self.server.sendto(self.reply(*struct.unpack('<HHi', data)), client)
         while True:
             client, _ = self.server.accept()
             self.control = 0
@@ -272,7 +282,8 @@ class Device(threading.Thread):
             return struct.pack('<hHi', 1 if kind == 6 else kind, address, value)
         self.changes.append((kind, address, value))
         if kind == 5:
-            self.control = 1 if value else 0        # as datastream library 0.5
+            # As datastream library 0.5: the owner is 1 for TCP and 2 for UDP.
+            self.control = (2 if self.udp else 1) if value else 0
             return struct.pack('<hHi', 5, address, 0)
         self.values[address] = value
         return struct.pack('<hHi', kind, address, value)
@@ -326,7 +337,7 @@ def recordings():
 
 
 def connect(device, keep=False):
-    t = Tui(device.address, '--profile', 'CNC Motor Controller', keep=keep)
+    t = Tui(device.address, *(['--udp'] if device.udp else []), '--profile', 'CNC Motor Controller', keep=keep)
     t.wait('Connected', 20)
     t.wait('JOG_DISTANCE')
     return t
@@ -382,6 +393,25 @@ def check_write(device):
     assert t.terminal.wait(5) == 0
 
 
+def check_control_ends(_):
+    """A closed window releases Control. On UDP nothing else ends it."""
+    for udp in (False, True):
+        device = Device(udp)
+        t = connect(device)
+        t.key('c')
+        t.wait('Take Control of')
+        t.key('\r')
+        t.wait('Control held')
+        t.terminal.close()
+        code = t.terminal.wait(6)
+        end = time.time() + 2
+        while device.control and time.time() < end:
+            time.sleep(.01)
+        print(f'   {"UDP" if udp else "TCP"}: exit code {code}, requests for Control {device.changes}', flush=True)
+        take = (5, 0, 2 if udp else 1)
+        assert code == 1 and device.changes == [take, (5, 0, 0)], 'Control is not released'
+
+
 def check_end(device):
     """Each way to end during a recording gives a complete file."""
     ways = ['q', 'the window closes'] + ([] if WINDOWS else ['SIGTERM', 'SIGINT', 'SIGHUP'])
@@ -422,7 +452,7 @@ if __name__ == '__main__':
         sys.exit('On Windows this script uses the data folder of the user. Run it only on a build computer.')
     PROGRAM, started, failed = os.path.abspath(sys.argv[1]), [], 0
     with tempfile.TemporaryDirectory(prefix='dshub-tui-', ignore_cleanup_errors=True) as FOLDER:
-        for check in (check_reader, check_keys, check_write, check_end):
+        for check in (check_reader, check_keys, check_write, check_control_ends, check_end):
             begin = time.time()
             try:
                 check(Device())

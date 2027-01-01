@@ -218,6 +218,12 @@ impl Live {
         self.refresh();
         Ok(())
     }
+    /// A recording with the disk of a test.
+    #[cfg(test)]
+    pub fn record_to(&self, disk: Disk) {
+        let stream = self.stream.as_ref().unwrap();
+        stream.record("test.raw".into(), Format::Raw, disk);
+    }
     pub fn stop_record(&self) {
         if let Some(stream) = &self.stream {
             stream.stop_record();

@@ -19,7 +19,7 @@ use dshub_core::{
             Subscribe, Subscription,
         },
         receiver::{self, Problem, State},
-        record::{Outcome, Progress},
+        record::{Disk, Outcome, Progress},
         store::{Cause, Layout, Store},
     },
     communicator::now_ms,
@@ -637,6 +637,10 @@ fn the_screens_agree_with_the_approved_screens() {
     for (name, mut app) in scenes() {
         for (width, height) in [(80, 24), (100, 30), (200, 60)] {
             resize(&mut app, width, height);
+            // The other scenes can need some seconds on a busy computer.
+            if app.lost.is_some() {
+                app.lost = Some(now_ms() - 6100.);
+            }
             let seen = text(&app);
             let file = folder.join(format!("{name}-{width}x{height}.txt"));
             if update {
@@ -1020,6 +1024,64 @@ fn control_can_be_released() {
 }
 
 /// R7: old values, and no write.
+/// Windows ends the program some seconds after its window closes. So a slow
+/// disk must not delay the device of the stream and the release of Control.
+#[test]
+fn the_end_does_not_wait_for_the_file_of_a_stream_first() {
+    use std::time::{Duration, Instant};
+    let (mut app, _rx) = online(true);
+    let device = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    device
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let address = device.local_addr().unwrap();
+    app.stream
+        .describe(address, app.session._runtime.handle(), || {});
+    app.stream.start(receiver::Settings {
+        address,
+        subscribe: Subscribe {
+            source: 1,
+            mode: Mode::Pick,
+            decimation: 1,
+            mask: 1,
+            lease_ms: 2000,
+        },
+        raw_seconds: 10.,
+        wait_until_free: false,
+    });
+    app.stream.record_to(Disk {
+        create: Box::new(|_| Ok(Box::new(Vec::new()))),
+        free: Box::new(|_| {
+            std::thread::sleep(Duration::from_millis(1500));
+            Ok(u64::MAX)
+        }),
+        ..Default::default()
+    });
+    let begin = Instant::now();
+    let stopped = std::thread::spawn(move || {
+        let mut data = [0; 64];
+        // Byte 5 is the kind of the request: 4 is UNSUBSCRIBE.
+        while device.recv(&mut data).is_ok() {
+            if data[5] == 4 {
+                return begin.elapsed();
+            }
+        }
+        Duration::MAX
+    });
+    // The session tells when it is disconnected.
+    let (tell, told) = std::sync::mpsc::channel();
+    app.set_notifier(move || {
+        let _ = tell.send(begin.elapsed());
+    });
+    app.close();
+    let all = begin.elapsed();
+    let (stopped, left) = (stopped.join().unwrap(), told.try_recv().unwrap());
+    let seen = format!("stop {stopped:?}, disconnect {left:?}, end {all:?}");
+    assert!(all > Duration::from_millis(1000), "no slow disk: {seen}");
+    assert!(stopped < Duration::from_millis(500), "{seen}");
+    assert!(left < Duration::from_millis(500), "{seen}");
+}
+
 #[test]
 fn a_lost_connection_closes_the_dialog_and_marks_the_values() {
     let (mut app, mut rx) = online(true);
