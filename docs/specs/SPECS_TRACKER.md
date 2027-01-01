@@ -6,8 +6,9 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 | Spec | Status | Created | Implemented | Main result |
 |---|---|---|---|---|
-| [Adapt DSHub to datastream library 0.5.1.0](datastream-0-5-1/datastream-0-5-1.md) | Closed | 2026-12-29 | 2027-01-01 | DSHub works with the new ports and the Control rules of library 0.5; the details of the stream test on an SCE-CC are not recorded |
-| [DSHub in the terminal (`dshub-tui`)](tui/tui.md) | Closed | 2026-12-26 | 2026-12-30 | `dshub-tui` monitors and controls a device over SSH with 11 MB of memory (DSHub 79.5 MB); the tests on Windows, macOS, ARM64 hardware and SCE-CC are open |
+| [Adapt DSHub to datastream library 0.5.1.0](Done/datastream-0-5-1/datastream-0-5-1.md) | Closed | 2026-12-29 | 2027-01-01 | DSHub works with the new ports and the Control rules of library 0.5; the details of the stream test on an SCE-CC are not recorded |
+| [Dashboards for the terminal](tui-dashboards/tui-dashboards.md) | Draft | 2026-12-30 | — | — |
+| [DSHub in the terminal (`dshub-tui`)](Done/tui/tui.md) | Closed | 2026-12-26 | 2026-12-30 | `dshub-tui` monitors and controls a device over SSH with 11 MB of memory (DSHub 79.5 MB); the tests on Windows and macOS are open |
 | [Stream pane](Done/stream-pane/stream-pane.md) | Closed | 2026-12-23 | 2026-12-24 | DSHub plots and records 16 channels at 48 kHz with no loss; the check on the SCE-CC board (T12) is open |
 | [Daughter windows have the same functions as the main window](daughter-window-functions/daughter-window-functions.md) | Draft | 2026-12-22 | — | — |
 | [Daughter windows draw when the main window is hidden](Done/daughter-window-redraw/daughter-window-redraw.md) | Done | 2026-12-16 | 2026-12-20 | A daughter draws at 20 frames/s with the main window hidden; no Plot gaps |
@@ -15,6 +16,7 @@ The rules for this file are in the "Spec orchestration" section of `CLAUDE.md`.
 
 ## Draft specs
 
+- **Dashboards for the terminal (Draft):** compact dashboards for `dshub-tui` in text files, because the DSHub dashboards need 38 to 104 rows and a terminal shows 24. The datastream spec is merged, so it can start. Decisions D1–D6 wait for the user.
 - **Daughter windows have the same functions as the main window (Draft):** save the daughter size on Wayland, and make the shortcuts, the toasts and "Plot" work in a daughter window. Decisions D1–D6 wait for the user.
 
 ## Active specs
@@ -36,7 +38,8 @@ None.
   - A key over SSH with 200 ms and 128 kbit/s: up to 11.6 s in the first prototype → 0.26 s (median).
   - Stream of 16 channels at 48 kHz for 10 min with a recording: 0 of 1.3 million packets lost.
   - Each end of the program (key, signal, lost terminal) gives a complete recording.
-  - Open: a run on Windows, macOS and ARM64 hardware (blocked: it needs a workflow run after a push), a stream from a real SCE-CC, signatures for Windows and macOS, and the cause of one loss of 0.17 s in a run of 20 min.
+  - A stream from a real SCE-CC had no losses (report of the user), and the checks on ARM64 hardware pass.
+  - Open: the checks on Windows and macOS (corrected, they need a new workflow run), signatures for Windows and macOS, and the cause of one loss of 0.17 s in a run of 20 min.
 
 - **Stream pane (Closed):** a dockable pane receives the fast UDP stream of a datastream device, plots it by type and unit, shows each loss with its cause, and records the full data as raw or CSV.
   - Sample rate in DSHub: some tens of samples/s (register polling) → 48,000 samples/s on 16 channels.

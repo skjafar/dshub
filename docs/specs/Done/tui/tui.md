@@ -1,6 +1,6 @@
 # Spec: DSHub in the terminal (`dshub-tui`)
 
-**Status:** closed 2026-12-30, with open items (section 10.8). Decisions D1–D8 are made (2026-12-26). P0–P9 are done. Base: master `ff0194b`.
+**Status:** closed 2026-12-30, with open items (section 10.11). Decisions D1–D8 are made (2026-12-26). P0–P9 are done. Base: master `ff0194b`.
 
 How to use this spec: implement one target at a time. Tick a target only when its acceptance checks pass. Write the date next to it. Rule: present the plan to the user and get approval before any file change.
 
@@ -904,3 +904,34 @@ The user asked for fields for the IP address and the port in the Connect view. T
 - When a connection comes while the user types a different address, the view does not change.
 
 Tests: three new tests in `crates/tui/src/tests.rs`, the approved screens `address-*`, and the check `address` of `tui_check.py` with the test device and the emulator (`logs/P10-address.txt`). `cargo test` has 323 passed and 0 failed.
+
+### 10.11 Results after the merge (2027-01-01)
+
+This section replaces the lists of open items in sections 10.7 and 10.8.
+
+**Closed items:**
+
+| Item | Result |
+|---|---|
+| Stream from a real SCE-CC | The user reports: "it works without losses". The duration, the firmware version and `skipped` are not recorded. |
+| Real Linux console (T10) | The user looked at it and reports it as done. |
+| ARM64 hardware (T11) | The `tui` job for Linux ARM64 passes in the workflow run 53055515292 (commit `218ae6f`). The job for Linux x86_64 passes too. |
+| Late `Esc` on macOS | `Esc` came after 103 ms in the same run. |
+
+**The same run failed on Windows and macOS.** Commit `6f712c1` corrects the checks, not the program:
+
+| Failure | Cause |
+|---|---|
+| macOS, test of the live plot | The test expected more turns than a slow computer can do. |
+| macOS, `terminal.py` | The check read the terminal settings after the session ended. |
+| Windows, four tests of `terminal.rs` | They test the paced output, which Windows does not have. They are ignored there. |
+| Windows, `terminal.py` | Very probably, the screen reader of the check did not continue a full line in the next row. Only a new run can prove this. |
+
+**Known limit:** on Windows, `dshub-tui` has no paced output. If a user connects to a Windows computer with SSH over a slow link, a key can have a long delay. The README says this.
+
+**Open items:**
+
+- A workflow run on Windows and macOS with the corrected checks. It is also the first test of a closed window on Windows.
+- The look of the screens in Windows Terminal and macOS Terminal.
+- Signatures for Windows and macOS. They need certificates.
+- The cause of the loss of 368 packets in one run of 20 min (section 10.6).

@@ -24,7 +24,7 @@ cargo test --locked --test conformance -- --ignored
 The rules of the datastream library (ports, Control, second client, reconnect, refused values) and the release at the end of the program need no rig. Each test has its own isolated network:
 
 ```sh
-docs/specs/scripts/library_rules.sh   # 2 min: 20 tests; one of them stops its network for 90 s
+docs/specs/scripts/library_rules.sh   # 2 min: 21 tests; one of them stops its network for 90 s
 unshare -rn sh -c "ip link set lo up; cargo test --locked -p dshub --lib the_end_of_the_program_releases_control -- --ignored"
 ```
 
@@ -47,7 +47,7 @@ For a change to the protocol code, also run the independent check with the simul
 ```sh
 cargo build --locked --release -p dshub-tui
 cargo build --locked --release --example stream_device
-T=target/release/dshub-tui; S=docs/specs/tui/scripts
+T=target/release/dshub-tui; S=docs/specs/Done/tui/scripts
 unshare -rn sh -c "ip link set lo up; python3 crates/tui/tests/terminal.py $T"   # 15 s: keys, a write, each end during a recording
 python3 $S/tui_check.py $T                                   # 2 min: refused actions send nothing; each end; a terminal that does not read
 python3 $S/tui_check.py --emulator $T                        # 30 s, with the rig
